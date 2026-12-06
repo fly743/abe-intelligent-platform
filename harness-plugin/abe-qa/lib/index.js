@@ -8034,6 +8034,18 @@ async function postJson(url) {
   }
   return text ? JSON.parse(text) : {};
 }
+async function postJsonBody(url, body) {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body)
+  });
+  const text = await res.text();
+  if (!res.ok) {
+    throw new Error(`ABE RAG \u670D\u52A1\u8FD4\u56DE ${res.status}: ${text.slice(0, 200)}`);
+  }
+  return text ? JSON.parse(text) : {};
+}
 function renderAnswer(value) {
   const lines = [];
   lines.push(value.answer.trim());
@@ -8051,6 +8063,31 @@ function renderAnswer(value) {
   }
   lines.push("");
   lines.push(`<sub>\u8017\u65F6 ${(value.latencyMs / 1e3).toFixed(2)}s</sub>`);
+  return lines.join("\n");
+}
+function renderExtraction(value) {
+  const lines = [];
+  if (value.needsClarification) {
+    lines.push("\u9700\u8981\u8865\u5145\u4FE1\u606F\u540E\u624D\u80FD\u751F\u6210\u4EE3\u7801\uFF1A");
+    lines.push("");
+    for (const q of value.questions) {
+      lines.push(`- ${q}`);
+    }
+    if (value.explanation) {
+      lines.push("");
+      lines.push(`\u8BF4\u660E\uFF1A${value.explanation}`);
+    }
+    return lines.join("\n");
+  }
+  lines.push(`\u7B56\u7565\uFF1A\`${value.policy}\``);
+  lines.push(`\u6D4B\u8BD5\u5C5E\u6027\uFF1A${value.attributes.join(", ")}`);
+  lines.push(`\u6F14\u793A\u660E\u6587\uFF1A${value.plaintext}`);
+  if (value.explanation) {
+    lines.push("");
+    lines.push(`\u8BF4\u660E\uFF1A${value.explanation}`);
+  }
+  lines.push("");
+  lines.push(`<sub>\u89E3\u6790\u8017\u65F6 ${(value.latencyMs / 1e3).toFixed(2)}s</sub>`);
   return lines.join("\n");
 }
 function apply(ctx) {
@@ -8141,6 +8178,49 @@ function apply(ctx) {
           lines.push(`chat\uFF1A${data.chatModel}`);
         }
         return lines.join("\n");
+      }
+    })
+  );
+  ctx.tools.register(
+    defineTool({
+      name: "abe_extract_policy",
+      description: "\u628A\u7528\u6237\u7684\u4E2D\u6587\u81EA\u7136\u8BED\u8A00\u9700\u6C42\u89E3\u6790\u4E3A CP-ABE \u8BBF\u95EE\u7B56\u7565\u3001\u6D4B\u8BD5\u7528\u6237\u5C5E\u6027\u548C\u6F14\u793A\u660E\u6587\uFF0C\u8FD4\u56DE\u7ED3\u6784\u5316\u7684 policy / attributes / plaintext\uFF0C\u53EF\u76F4\u63A5\u4F5C\u4E3A abe_codegen_verify \u7684\u8F93\u5165\u3002\u9700\u6C42\u542B\u7CCA\u65F6\u4F1A\u8FD4\u56DE\u9700\u8981\u8FFD\u95EE\u7684\u95EE\u9898\u3002\u7528\u6237\u53EA\u63CF\u8FF0\u4E86\u4E1A\u52A1\u573A\u666F\u3001\u8FD8\u6CA1\u6709\u660E\u786E\u7B56\u7565\u65F6\u4F7F\u7528\u3002",
+      parameters: {
+        requirement: {
+          type: "string",
+          required: true,
+          description: "\u7528\u6237\u7684\u539F\u59CB\u9700\u6C42\uFF0C\u4E2D\u6587\u81EA\u7136\u8BED\u8A00"
+        }
+      },
+      output: {
+        schema: {
+          type: "object",
+          additionalProperties: false,
+          properties: {
+            policy: { type: "string" },
+            attributes: { type: "array", items: { type: "string" } },
+            plaintext: { type: "string" },
+            needsClarification: { type: "boolean" },
+            questions: { type: "array", items: { type: "string" } },
+            explanation: { type: "string" },
+            latencyMs: { type: "number" }
+          }
+        },
+        render: (_args, value) => [{ type: "text", text: renderExtraction(value) }]
+      },
+      async execute(args) {
+        const data = await postJsonBody(`${BASE_URL}/internal/rag/extract-policy`, {
+          requirement: args.requirement
+        });
+        return {
+          policy: data.policy ?? "",
+          attributes: (data.attributes ?? []).map((a) => String(a)),
+          plaintext: String(data.plaintext ?? "demo"),
+          needsClarification: Boolean(data.needsClarification),
+          questions: (data.questions ?? []).map((q) => String(q)),
+          explanation: String(data.explanation ?? ""),
+          latencyMs: Number(data.latencyMs ?? 0)
+        };
       }
     })
   );

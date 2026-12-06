@@ -1,5 +1,6 @@
 package com.abe.rag.qa;
 
+import com.abe.rag.config.ChatKeyValidator;
 import com.abe.rag.config.RagProperties;
 import com.abe.rag.retrieve.RagRetrievalService;
 import com.abe.rag.retrieve.RetrievedSnippet;
@@ -35,6 +36,9 @@ public class RagQaService {
 
     private static final String REFUSAL = "根据现有资料无法确定。";
 
+    /** 拒答检测不看标点：模型常写成“无法确定——”而不是句号。 */
+    private static final String REFUSAL_MARKER = "根据现有资料无法确定";
+
     private static final Pattern REF_PATTERN = Pattern.compile("\\[(\\d{1,2})]");
 
     private final RagRetrievalService retrievalService;
@@ -60,9 +64,7 @@ public class RagQaService {
                     "检索无相关片段（低于阈值 " + properties.getRetrieve().getScoreThreshold() + "）",
                     List.of(), 0, List.of(), System.currentTimeMillis() - start);
         }
-        if (!StringUtils.hasText(properties.getChat().getApiKey())) {
-            throw new IllegalStateException("未配置对话模型 key：请设置环境变量 ABE_RAG_CHAT_API_KEY");
-        }
+        ChatKeyValidator.check(properties.getChat().getApiKey());
 
         String context = retrievalService.buildContext(snippets);
         String answer = chatClient.prompt()
@@ -89,7 +91,7 @@ public class RagQaService {
                 .filter(s -> usedRefs.contains(s.ref()))
                 .toList();
 
-        boolean refused = answer.contains(REFUSAL);
+        boolean refused = answer.contains(REFUSAL_MARKER);
         if (!invalidRefs.isEmpty()) {
             log.warn("无效引用编号 {}，question={}", invalidRefs, question);
         }

@@ -43,8 +43,42 @@ interface AskValue {
   citations: Citation[]
 }
 
+interface PolicyPlanResponse {
+  requirement: string
+  policy: string | null
+  attributes: string[]
+  plaintext: string
+  needsClarification: boolean
+  questions: string[]
+  explanation: string
+  latencyMs: number
+}
+
+interface PolicyPlanValue {
+  policy: string
+  attributes: string[]
+  plaintext: string
+  needsClarification: boolean
+  questions: string[]
+  explanation: string
+  latencyMs: number
+}
+
 async function postJson(url: string): Promise<unknown> {
   const res = await fetch(url, { method: 'POST' })
+  const text = await res.text()
+  if (!res.ok) {
+    throw new Error(`ABE RAG 服务返回 ${res.status}: ${text.slice(0, 200)}`)
+  }
+  return text ? JSON.parse(text) : {}
+}
+
+async function postJsonBody(url: string, body: unknown): Promise<unknown> {
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
   const text = await res.text()
   if (!res.ok) {
     throw new Error(`ABE RAG 服务返回 ${res.status}: ${text.slice(0, 200)}`)
@@ -69,6 +103,32 @@ function renderAnswer(value: AskValue): string {
   }
   lines.push('')
   lines.push(`<sub>耗时 ${(value.latencyMs / 1000).toFixed(2)}s</sub>`)
+  return lines.join('\n')
+}
+
+function renderExtraction(value: PolicyPlanValue): string {
+  const lines: string[] = []
+  if (value.needsClarification) {
+    lines.push('需要补充信息后才能生成代码：')
+    lines.push('')
+    for (const q of value.questions) {
+      lines.push(`- ${q}`)
+    }
+    if (value.explanation) {
+      lines.push('')
+      lines.push(`说明：${value.explanation}`)
+    }
+    return lines.join('\n')
+  }
+  lines.push(`策略：\`${value.policy}\``)
+  lines.push(`测试属性：${value.attributes.join(', ')}`)
+  lines.push(`演示明文：${value.plaintext}`)
+  if (value.explanation) {
+    lines.push('')
+    lines.push(`说明：${value.explanation}`)
+  }
+  lines.push('')
+  lines.push(`<sub>解析耗时 ${(value.latencyMs / 1000).toFixed(2)}s</sub>`)
   return lines.join('\n')
 }
 
@@ -162,6 +222,51 @@ export function apply(ctx: Context): void {
           lines.push(`chat：${data.chatModel}`)
         }
         return lines.join('\n')
+      },
+    }),
+  )
+
+  ctx.tools.register(
+    defineTool({
+      name: 'abe_extract_policy',
+      description:
+        '把用户的中文自然语言需求解析为 CP-ABE 访问策略、测试用户属性和演示明文，返回结构化的 policy / attributes / plaintext，可直接作为 abe_codegen_verify 的输入。需求含糊时会返回需要追问的问题。用户只描述了业务场景、还没有明确策略时使用。',
+      parameters: {
+        requirement: {
+          type: 'string',
+          required: true,
+          description: '用户的原始需求，中文自然语言',
+        },
+      },
+      output: {
+        schema: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            policy: { type: 'string' },
+            attributes: { type: 'array', items: { type: 'string' } },
+            plaintext: { type: 'string' },
+            needsClarification: { type: 'boolean' },
+            questions: { type: 'array', items: { type: 'string' } },
+            explanation: { type: 'string' },
+            latencyMs: { type: 'number' },
+          },
+        },
+        render: (_args, value) => [{ type: 'text', text: renderExtraction(value) }],
+      },
+      async execute(args) {
+        const data = (await postJsonBody(`${BASE_URL}/internal/rag/extract-policy`, {
+          requirement: args.requirement,
+        })) as PolicyPlanResponse
+        return {
+          policy: data.policy ?? '',
+          attributes: (data.attributes ?? []).map((a) => String(a)),
+          plaintext: String(data.plaintext ?? 'demo'),
+          needsClarification: Boolean(data.needsClarification),
+          questions: (data.questions ?? []).map((q) => String(q)),
+          explanation: String(data.explanation ?? ''),
+          latencyMs: Number(data.latencyMs ?? 0),
+        }
       },
     }),
   )

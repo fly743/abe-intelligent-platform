@@ -1,0 +1,14 @@
+{
+  "name": "abe-orchestrator",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ABE 多插件联动编排网关：需求解析 + 知识问答 + 代码生成验证",
+  "type": "module",
+  "main": "server.mjs",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
