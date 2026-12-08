@@ -115,16 +115,22 @@ async function orchestrate(requirement) {
   }
 
   if (plan.needsClarification) {
+    // 解析不出策略，不代表用户在要代码——也可能只是一个知识提问。
+    // 兜底用原话问一次知识库：答得出就展示答案，答不出前端会显示拒答。
+    const qa = await ask(requirement, 5).catch((e) => ({ error: String(e?.message ?? e) }))
     return {
       stage: 'clarify',
       plan,
       questions: plan.questions ?? [],
+      qa,
       totalMs: Date.now() - startedAt,
     }
   }
 
+  // 问答既带用户原话，也带已解析的策略，避免答非所问
+  const context = `\n\n（系统已解析出访问策略：${plan.policy}；测试属性：${(plan.attributes ?? []).join('、')}）`
   const [qaResult, codegenResult] = await Promise.allSettled([
-    ask(`属性基加密中访问策略 "${plan.policy}" 的设计依据与实现要点`, 5),
+    ask(`${requirement}${context}`, 5),
     verify(plan),
   ])
 

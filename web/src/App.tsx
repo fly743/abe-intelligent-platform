@@ -146,7 +146,10 @@ export default function App() {
         <section className="card">
           <h2>③ 策略与代码</h2>
           {!plan && <div className="empty">运行后显示访问策略、生成源码与执行结果</div>}
-          {plan && (
+          {plan && !plan.policy && (
+            <div className="empty">需求信息不足，暂未生成策略——请先补充左侧追问的信息</div>
+          )}
+          {plan?.policy && (
             <>
               <div className="policy">{plan.policy}</div>
               <div className="attrs">
