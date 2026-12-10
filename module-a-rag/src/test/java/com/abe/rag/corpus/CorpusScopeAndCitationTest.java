@@ -34,8 +34,13 @@ class CorpusScopeAndCitationTest {
             assertEquals("paper-note", chunk.type());
             assertEquals("https://doi.org/10.1109/SP.2007.11", chunk.sourceUrl());
             assertEquals("papers/bsw2007-cp-abe.md", chunk.source());
-            assertTrue(chunk.section().contains("BSW 2007, PDF 第"), chunk.section());
+            assertFalse(chunk.text().isBlank());
         }
+        // 页码出处写在每节的引用块（> 出处：...）里，随正文进入 text；section 只是章节标题。
+        // 文末「适用范围与局限」是作者自述，不带原文页码，故只要求其余片段都标注出处。
+        long cited = chunks.stream().filter(c -> c.text().contains("BSW 2007, PDF 第")).count();
+        assertTrue(cited >= chunks.size() - 1,
+                "带页码出处的片段过少: " + cited + "/" + chunks.size());
     }
 
     @Test
