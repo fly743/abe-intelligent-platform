@@ -7,6 +7,7 @@ import static org.mockito.Mockito.*;
 import com.abe.rag.config.RagProperties;
 import com.abe.rag.corpus.CorpusIngestService;
 import com.abe.rag.corpus.IngestReport;
+import com.abe.rag.plan.PolicyExtractionService;
 import com.abe.rag.qa.RagQaService;
 import com.abe.rag.retrieve.RagRetrievalService;
 import java.util.List;
@@ -23,6 +24,7 @@ class RagInternalControllerAccessTest {
     private CorpusIngestService ingest;
     private RagRetrievalService retrieval;
     private RagQaService qa;
+    private PolicyExtractionService policyExtraction;
     private RagProperties properties;
     private RagInternalController controller;
 
@@ -31,8 +33,9 @@ class RagInternalControllerAccessTest {
         ingest = mock(CorpusIngestService.class);
         retrieval = mock(RagRetrievalService.class);
         qa = mock(RagQaService.class);
+        policyExtraction = mock(PolicyExtractionService.class);
         properties = new RagProperties();
-        controller = new RagInternalController(ingest, retrieval, qa, properties);
+        controller = new RagInternalController(ingest, retrieval, qa, policyExtraction, properties);
         when(ingest.ingest(anyBoolean())).thenReturn(new IngestReport("test", "docs", 1, 1, 1, 0, List.of()));
     }
 
