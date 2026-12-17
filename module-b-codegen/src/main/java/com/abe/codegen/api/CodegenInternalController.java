@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.*;
 
 /** 本地可信调用方使用；不接受源码或容器参数。 */
 @RestController
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "abe.codegen.developer-mode", havingValue = "true")
 @RequestMapping("/internal/codegen")
 public class CodegenInternalController {
     private final AbeCodegenService service;

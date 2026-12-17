@@ -1,0 +1,21 @@
+package com.abe.codegen.ca;
+
+import java.util.Map;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.*;
+import org.springframework.web.bind.annotation.*;
+
+@RestControllerAdvice(basePackages = "com.abe.codegen.ca")
+public class CaErrors {
+    /** 将可预期的业务拒绝转换为可读提示，不返回异常堆栈。 */
+    @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
+    ResponseEntity<?> status(org.springframework.web.server.ResponseStatusException e) {
+        return ResponseEntity.status(e.getStatusCode()).body(Map.of("message", e.getReason() == null ? "请求被拒绝" : e.getReason()));
+    }
+    @ExceptionHandler(IllegalArgumentException.class)
+    ResponseEntity<?> input(IllegalArgumentException e) { return ResponseEntity.badRequest().body(Map.of("message", e.getMessage())); }
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    ResponseEntity<?> conflict() { return ResponseEntity.status(409).body(Map.of("message", "记录已存在或关联数据无效")); }
+    @ExceptionHandler(IllegalStateException.class)
+    ResponseEntity<?> unavailable() { return ResponseEntity.status(503).body(Map.of("message", "CA 尚未就绪，请检查密钥初始化与本机配置")); }
+}

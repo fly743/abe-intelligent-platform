@@ -1,10 +1,14 @@
 # B - ABE 代码生成与验证
 
+新增 CA 可信任务、Session 登录、管理员属性授权及业务密钥管理。正式入口与初始化步骤见 [CA 接入说明](../docs/CA可信演示接入说明.md)。下文原模拟验证接口默认关闭，仅供开发模式参考。
+
 ## 当前能力
 
 已实现内部请求/结果模型、属性校验、策略解析、BSW 后缀策略转换、BSW + AES-GCM 密码适配、持久化原型和项目内 Java 示例生成。Docker 执行器和统一调用入口已有原型，并覆盖代表性失败场景；已提供本机内部 HTTP 接口和独立 Harness 插件；正式密钥管理尚未实现。
 
 ## 构建准备
+
+CA 数据层已引入 MySQL 和 Spring Data JPA。启动 B 独立服务或 D 集成服务前，需要按 [数据库准备说明](../deploy/README.md) 配置 MySQL、手动建表并设置连接环境变量；仅编译不需要数据库。注册登录和授权的新流程见上述 CA 接入说明。
 
 首次构建前在项目根目录运行 `./module-b-codegen/scripts/prepare-bsw.ps1`。脚本下载固定提交 `0e71de17ed64729f2de811503a7958673691e77a`，检查 SHA-256，编译上游 BSW 并在 `module-b-codegen/.bsw-local/repository` 生成本地 Maven 工件。随后运行 `mvn -pl module-b-codegen clean compile`。该目录已加入 `.gitignore`，普通 Maven clean 不会删除它。
 

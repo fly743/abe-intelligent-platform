@@ -1,0 +1,27 @@
+spring:
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+  datasource:
+    url: jdbc:mysql://${ABE_DB_HOST:127.0.0.1}:${ABE_DB_PORT:3306}/${ABE_DB_NAME:abe_platform}?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true
+    username: ${ABE_DB_USER:abe_app}
+    password: ${ABE_DB_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  sql:
+    init:
+      mode: never
+server:
+  servlet:
+    session:
+      timeout: 30m
+      cookie:
+        name: ABESESSION
+        http-only: true
+        same-site: strict

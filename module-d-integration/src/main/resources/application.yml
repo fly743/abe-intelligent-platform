@@ -3,6 +3,8 @@ server:
   address: ${ABE_SERVER_BIND_ADDRESS:127.0.0.1}  # 团队成员默认各自在本机运行
 
 spring:
+  config:
+    import: classpath:ca-database.yml
   application:
     name: abe-service
 

@@ -1,0 +1,25 @@
+# 仅供没有本机 MySQL 的成员选用。
+name: abe-program
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: abe-mysql
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${ABE_DB_PORT:-3306}:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: ${ABE_DB_ROOT_PASSWORD:?请设置 MySQL root 密码}
+      MYSQL_DATABASE: ${ABE_DB_NAME:-abe_platform}
+      MYSQL_USER: ${ABE_DB_USER:-abe_app}
+      MYSQL_PASSWORD: ${ABE_DB_PASSWORD:?请设置 MySQL 应用账号密码}
+      TZ: UTC
+    volumes:
+      - mysql_storage:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql --protocol=TCP -h 127.0.0.1 -u\"$$MYSQL_USER\" -D \"$$MYSQL_DATABASE\" -e 'SELECT 1' >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+volumes:
+  mysql_storage:

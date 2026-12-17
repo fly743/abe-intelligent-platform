@@ -8,7 +8,9 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 public class CodegenApplication {
     public static void main(String[] args) {
         var app = new SpringApplication(CodegenApplication.class);
-        app.setDefaultProperties(java.util.Map.of("server.address", "127.0.0.1", "server.port", "8081"));
+        app.setDefaultProperties(java.util.Map.of(
+                "server.address", "127.0.0.1", "server.port", "8081",
+                "spring.config.import", "classpath:ca-database.yml"));
         app.run(args);
     }
 }
