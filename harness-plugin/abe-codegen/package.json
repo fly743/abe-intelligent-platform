@@ -1,9 +1,9 @@
 {
   "name": "harness-plugin-abe-codegen",
   "version": "0.1.0",
-  "description": "ABE 属性基加密代码生成与验证：根据访问策略和用户属性生成 Java 示例，并通过 Docker 编译运行",
-  "displayName": "ABE代码生成与验证",
-  "title": "ABE代码生成与验证",
+  "description": "创建 CA 可信 ABE 任务，引导用户在工作台登录并确认执行",
+  "displayName": "ABE可信授权任务",
+  "title": "ABE可信授权任务",
   "type": "module",
   "main": "lib/index.js",
   "exports": {
@@ -25,8 +25,8 @@
         "en-US": "ABE Code Generation"
       },
       "description": {
-        "zh-CN": "生成并验证固定 Java 示例",
-        "en-US": "Generate and verify a fixed Java example"
+        "zh-CN": "创建可信任务并跳转工作台登录",
+        "en-US": "Create a CA task and sign in at the workbench"
       }
     }
   },

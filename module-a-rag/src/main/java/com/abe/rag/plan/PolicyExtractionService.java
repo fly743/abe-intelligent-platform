@@ -21,8 +21,8 @@ import org.springframework.util.StringUtils;
  * 需求解析：自然语言 → {policy, attributes, plaintext}。
  *
  * <p>这一步原本由 Harness 里的模型隐式完成，前端直连服务后没有人做，因此显式化为独立接口。
- * 解析结果必须通过本类的语法校验，保证下游 {@code /internal/codegen/verify} 一定能够接受：
- * 只允许正向属性、AND/OR、括号；属性名限定 ASCII 标识符；attributes 必须是 policy 的子集。
+ * 本类先检查策略语法，再由 CA 任务接口执行最终校验。
+ * 只解析访问条件和演示明文；attributes 固定为空，真实用户属性由 CA 从数据库查询。
  */
 @Service
 public class PolicyExtractionService {
@@ -34,12 +34,12 @@ public class PolicyExtractionService {
     private static final Pattern IDENTIFIER = Pattern.compile("[A-Za-z0-9][A-Za-z0-9_-]{0,63}");
 
     private static final String SYSTEM_PROMPT = """
-            你是 CP-ABE 演示需求的解析器。把用户的中文需求转换成访问策略、测试用户属性和演示明文。
+            你是 CP-ABE 演示需求的解析器。把用户的中文需求转换成访问策略和非敏感演示明文。用户授权属性只能由 CA 查询。
 
             只输出一个 JSON 对象，不要输出解释、不要用 Markdown 代码块包裹：
             {
               "policy": "dept_emergency AND role_doctor",
-              "attributes": ["dept_emergency", "role_doctor"],
+              "attributes": [],
               "plaintext": "demo",
               "needsClarification": false,
               "questions": [],
@@ -49,8 +49,8 @@ public class PolicyExtractionService {
             规则：
             1. 属性标识符只能包含字母、数字、下划线、连字符，1-64 位，首字符不能是连字符，不能是 AND 或 OR；
             2. 策略只支持正向属性、AND、OR 和括号，AND 优先级高于 OR，总长度不超过 4096 字符；
-            3. attributes 必须是 policy 中出现过的属性的子集；默认给出全部属性（演示解密成功）；
-               只有当用户明确要求演示"属性不足被拒绝"时，才给出缺少某个属性的子集；
+            3. attributes 固定输出空数组；不推测当前用户身份，不承诺解密成功。
+               登录后的真实属性由 CA 从数据库读取，不能由模型或自然语言声明授予；
             4. 常见中文映射：急诊科=dept_emergency，心内科=dept_cardio，儿科=dept_pediatrics，
                医生=role_doctor，护士=role_nurse，管理员=role_admin，医院A=hospital_a，医院B=hospital_b；
                其他概念请自行转成语义清晰的英文小写标识符；
@@ -100,7 +100,6 @@ public class PolicyExtractionService {
         }
 
         String policy = output.policy().trim();
-        List<String> policyAttributes = parseAttributes(policy);
         String syntaxError = validatePolicy(policy);
         if (syntaxError != null) {
             log.warn("模型输出的策略不合法：{}（{}）", policy, syntaxError);
@@ -109,17 +108,9 @@ public class PolicyExtractionService {
                     explanation, elapsed);
         }
 
-        List<String> attributes = normalizeAttributes(output.attributes(), policyAttributes);
-        String attrError = validateAttributes(attributes, policyAttributes);
-        if (attrError != null) {
-            log.warn("模型输出的属性不合法：{}（{}）", attributes, attrError);
-            return new PolicyPlan(requirement, null, List.of(), plaintext, true,
-                    List.of("无法从需求中确定合法的测试用户属性（" + attrError + "），请明确用户具备哪些属性。"),
-                    explanation, elapsed);
-        }
-
-        log.info("需求解析成功：policy=[{}]，attributes={}，耗时 {} ms", policy, attributes, elapsed);
-        return new PolicyPlan(requirement, policy, attributes, plaintext, false,
+        // 模型仅解释访问策略，授权属性由 CA 查询，不能使用模型推测的身份。
+        log.info("需求解析成功：policy=[{}]，耗时 {} ms", policy, elapsed);
+        return new PolicyPlan(requirement, policy, List.of(), plaintext, false,
                 List.of(), explanation, elapsed);
     }
 
@@ -174,20 +165,6 @@ public class PolicyExtractionService {
         return new ArrayList<>(attributes);
     }
 
-    private List<String> normalizeAttributes(List<String> modelAttributes, List<String> policyAttributes) {
-        if (modelAttributes == null || modelAttributes.isEmpty()) {
-            return policyAttributes;
-        }
-        Set<String> normalized = new LinkedHashSet<>();
-        for (String raw : modelAttributes) {
-            if (!StringUtils.hasText(raw)) {
-                continue;
-            }
-            normalized.add(raw.trim());
-        }
-        return new ArrayList<>(normalized);
-    }
-
     /** 返回 null 表示合法，否则返回人可读的错误原因。 */
     private String validatePolicy(String policy) {
         if (policy.length() > 4096) {
@@ -225,35 +202,6 @@ public class PolicyExtractionService {
             return "策略中属性超过 64 个";
         }
         // 去除运算符后，相邻引号之外不应出现连续标识符（用空格分隔即可接受）
-        return null;
-    }
-
-    private String validateAttributes(List<String> attributes, List<String> policyAttributes) {
-        if (attributes.isEmpty()) {
-            return "属性列表为空";
-        }
-        if (attributes.size() > 64) {
-            return "属性数量超过 64 个";
-        }
-        Set<String> upperPolicy = new LinkedHashSet<>();
-        for (String attr : policyAttributes) {
-            upperPolicy.add(attr.toLowerCase(Locale.ROOT));
-        }
-        Set<String> seen = new LinkedHashSet<>();
-        for (String attr : attributes) {
-            if (!IDENTIFIER.matcher(attr).matches()) {
-                return "属性名不合法：" + attr;
-            }
-            if (OPERATORS.contains(attr.toUpperCase(Locale.ROOT))) {
-                return "属性名不能是运算符：" + attr;
-            }
-            if (!upperPolicy.contains(attr.toLowerCase(Locale.ROOT))) {
-                return "属性不在策略中：" + attr;
-            }
-            if (!seen.add(attr.toLowerCase(Locale.ROOT))) {
-                return "属性重复：" + attr;
-            }
-        }
         return null;
     }
 

@@ -64,17 +64,13 @@ async function ask(question, topK = 5) {
   return fetchJson(url, { method: 'POST' })
 }
 
-/** 8081：生成并验证 Java 示例 */
-async function verify(plan) {
-  return fetchJson(`${CODEGEN}/internal/codegen/verify`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      policy: plan.policy,
-      attributes: plan.attributes,
-      plaintext: plan.plaintext,
-    }),
+/** 只创建待确认任务；自然语言中的属性不能成为用户授权。 */
+async function createCaTask(plan) {
+  const task = await fetchJson(`${CODEGEN}/internal/ca/tasks`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ requirement: plan.requirement ?? '', policy: plan.policy, plaintext: plan.plaintext ?? 'demo' }),
   })
+  return { task }
 }
 
 /** 只探测可达性：任何 HTTP 响应（含 404）都算服务在线 */
@@ -128,15 +124,15 @@ async function orchestrate(requirement) {
   }
 
   // 问答既带用户原话，也带已解析的策略，避免答非所问
-  const context = `\n\n（系统已解析出访问策略：${plan.policy}；测试属性：${(plan.attributes ?? []).join('、')}）`
+  const context = `\n\n（系统已解析出访问策略：${plan.policy}）`
   const [qaResult, codegenResult] = await Promise.allSettled([
     ask(`${requirement}${context}`, 5),
-    verify(plan),
+    createCaTask({ ...plan, requirement }),
   ])
 
   return {
     stage: 'done',
-    plan,
+    plan: { ...plan, attributes: [] },
     qa: qaResult.status === 'fulfilled'
       ? qaResult.value
       : { error: String(qaResult.reason?.message ?? qaResult.reason) },
@@ -162,7 +158,7 @@ const routes = {
 
   'POST /api/codegen': async (body) => {
     if (!body.policy) return { status: 400, body: { error: 'policy 不能为空' } }
-    return { status: 200, body: await verify({ policy: body.policy, attributes: body.attributes ?? [], plaintext: body.plaintext ?? 'demo' }) }
+    return { status: 200, body: await createCaTask({ policy: body.policy, plaintext: body.plaintext ?? 'demo' }) }
   },
 
   'POST /api/orchestrate': async (body) => {
