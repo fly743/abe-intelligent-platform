@@ -38,9 +38,6 @@ export const abeApi = {
   dispatch: (body) => request('/chat/dispatch', { method: 'POST', body: JSON.stringify(body) }),
   askQa: (body) => request('/qa/ask', { method: 'POST', body: JSON.stringify(body) }),
   extractPolicy: (body) => request('/qa/extract-policy', { method: 'POST', body: JSON.stringify(body) }),
-  verifyCode: (body) => request('/codegen/verify', { method: 'POST', body: JSON.stringify(body) }),
-  getUserAttributes: (userId) => request(`/registry/users/${encodeURIComponent(userId)}`),
-  signAttributes: (body) => request('/registry/sign', { method: 'POST', body: JSON.stringify(body) }),
   compareBenchmark: (body) => request('/benchmark/compare', { method: 'POST', body: JSON.stringify(body) }),
   getHistory: () => request('/history'),
   clearHistory: () => request('/history', { method: 'DELETE' }),
@@ -65,29 +62,4 @@ export function extractAnswer(payload) {
     root.orchestratorResponse?.data?.answer
   ]
   return candidates.find((item) => typeof item === 'string' && item.trim()) || ''
-}
-
-export function extractSourceCode(payload) {
-  const found = []
-  const walk = (value, depth = 0) => {
-    if (found.length || depth > 7 || value == null) return
-    if (typeof value === 'string') {
-      if (value.length > 60 && /(public\s+class|import\s+[A-Za-z_]+\.|class\s+AbeExample|ABE)/.test(value)) {
-        found.push(value)
-      }
-      return
-    }
-    if (Array.isArray(value)) {
-      value.forEach((item) => walk(item, depth + 1))
-      return
-    }
-    if (typeof value === 'object') {
-      Object.entries(value).forEach(([key, item]) => {
-        if (/source|code|java|generated/i.test(key)) walk(item, depth + 1)
-        else walk(item, depth + 1)
-      })
-    }
-  }
-  walk(payload)
-  return found[0] || ''
 }

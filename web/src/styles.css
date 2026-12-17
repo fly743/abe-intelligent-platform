@@ -11,6 +11,19 @@
   --warn: #d29922;
 }
 
+.ca-panel { margin-bottom: 24px; }
+.ca-row { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; margin: 12px 0; }
+.ca-row label { display: flex; flex-direction: column; gap: 4px; }
+.ca-row input, .ca-row select { color: var(--text); background: var(--bg); border: 1px solid var(--border); padding: 8px; border-radius: 5px; min-width: 200px; }
+.ca-panel pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ca-message { border: 1px solid var(--border); border-radius: 8px; padding: 10px; white-space: pre-wrap; }
+.health { flex-wrap: wrap; }
+button:disabled { cursor: not-allowed; opacity: 0.5; }
+@media (max-width: 600px) {
+  .app { padding: 12px; }
+  .ca-row label, .ca-row input, .ca-row select { width: 100%; min-width: 0; }
+}
+
 * {
   box-sizing: border-box;
 }

@@ -2,12 +2,9 @@ import { Card, StatusPill, Badge } from '../components/ui.jsx'
 
 const ENDPOINTS = [
   ['GET', '/api/system/status', 'C 后端统一读取 8090 网关健康状态'],
-  ['POST', '/api/chat/dispatch', '首页自然语言多插件联动，转发到 8090 /api/orchestrate'],
+  ['POST', '/api/chat/dispatch', '首页自然语言多插件联动，可生成待确认任务'],
   ['POST', '/api/qa/ask', 'A 模块知识问答，转发到 8090 /api/qa'],
   ['POST', '/api/qa/extract-policy', 'A 模块需求转访问策略，转发到 8090 /api/extract'],
-  ['POST', '/api/codegen/verify', 'B 模块代码生成与运行验证，转发到 8090 /api/codegen'],
-  ['GET', '/api/registry/users/{userId}', '注册中心查询用户属性（预留适配）'],
-  ['POST', '/api/registry/sign', '注册中心统一签发属性（预留适配）'],
   ['POST', '/api/benchmark/compare', '两台服务器 AB 对照测评'],
   ['GET', '/api/history', '联动调用历史'],
   ['GET', '/api/integration/cases', '集成测试用例清单']
@@ -19,7 +16,7 @@ export default function SystemPage({ status, onRefresh, loading }) {
     <div className="stack">
       <Card
         title="插件运行状态与说明"
-        desc="C 后端统一调用 8090 编排网关的 /api/health；网关再探测 A/RAG 与 B/CodeGen。注册中心在网关接入前保留标准点位。"
+        desc="C 后端统一调用 8090 编排网关的 /api/health；网关再探测 A/RAG 与 B/CodeGen。"
         extra={<button className="primary-btn" onClick={onRefresh} disabled={loading}>{loading ? '刷新中...' : '立即刷新'}</button>}
       >
         <div className="plugin-card-grid">
@@ -45,7 +42,7 @@ export default function SystemPage({ status, onRefresh, loading }) {
       </Card>
 
       <div className="page-grid two-col">
-        <Card title="模型路由策略" desc="老师要求改用 GPT/Gemini 等模型；前端不放置模型切换按钮，避免演示时误操作。">
+        <Card title="模型路由策略" desc="模型由后端配置。">
           <div className="model-card">
             <Badge tone="green">后端统一配置</Badge>
             <h3>{status?.model?.provider || 'gpt'} / {status?.model?.name || 'gpt-4o-mini'}</h3>
@@ -62,12 +59,12 @@ export default function SystemPage({ status, onRefresh, loading }) {
             <i>→</i>
             <div><strong>Node 编排网关</strong><span>8090 /api/orchestrate、/api/qa、/api/codegen</span></div>
             <i>→</i>
-            <div><strong>A / B 插件</strong><span>A=8080 知识问答与策略解析；B=8081 代码生成验证</span></div>
+            <div><strong>A / B 插件</strong><span>A=8080 知识问答与策略解析；B=8081 CA 授权与任务执行</span></div>
           </div>
         </Card>
       </div>
 
-      <Card title="C 模块对外接口清单" desc="前端所有请求均通过 /api 前缀访问 C 后端，开发环境由 Vite 代理到 8088；C 后端再统一访问 8090 网关。">
+      <Card title="C 模块对外接口清单" desc="开发环境中，以下接口由 Vite 代理到 C（8088）。登录和 CA 接口由 Vite 代理到 B（8081）。">
         <div className="table-wrap">
           <table>
             <thead><tr><th>方法</th><th>路径</th><th>说明</th></tr></thead>

@@ -52,7 +52,16 @@ export interface Execution {
   message: string
 }
 
+export interface CaTask {
+  id: string
+  requirement: string
+  policy: string
+  plaintext: string
+  expiresAt: string
+}
+
 export interface CodegenResult {
+  task?: CaTask
   generated?: Generated
   execution?: Execution
   error?: string

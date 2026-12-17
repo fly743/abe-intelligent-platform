@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import CaWorkbench from './CaWorkbench'
 import { checkHealth, orchestrate } from './api'
 import type { HealthState, OrchestrateResult } from './types'
 
@@ -8,6 +9,7 @@ const EXAMPLES = [
   { label: '双属性才能解密', text: '只有同时具备医院A和主治医师属性的用户才能解密' },
 ]
 
+/** 展示网关观测到的可达性；B 的直接连接与 Docker 执行状态由工作台单独报告。 */
 function HealthBar({ health }: { health: HealthState | null }) {
   const ragOk = health?.rag?.status === 'UP'
   const codegenOk = health?.codegen?.reachable === true
@@ -21,17 +23,18 @@ function HealthBar({ health }: { health: HealthState | null }) {
       </span>
       <span className="health-item">
         <i className={health ? (codegenOk ? 'dot ok' : 'dot bad') : 'dot unknown'} />
-        代码生成
+        B 可达性（经网关）
       </span>
       <span className="health-item">
         <i className={health ? (gatewayOk ? 'dot ok' : 'dot bad') : 'dot unknown'} />
-        网关
+        网关{!health && '（未连接）'}
       </span>
     </div>
   )
 }
 
 export default function App() {
+  const [authenticated, setAuthenticated] = useState(false)
   const [requirement, setRequirement] = useState(EXAMPLES[0].text)
   const [result, setResult] = useState<OrchestrateResult | null>(null)
   const [loading, setLoading] = useState(false)
@@ -46,6 +49,7 @@ export default function App() {
     return () => clearInterval(timer)
   }, [])
 
+  /** 调用网关整理自然语言并创建待确认任务，不代替用户执行 CA 授权。 */
   async function run() {
     const text = requirement.trim()
     if (!text || loading) return
@@ -72,14 +76,16 @@ export default function App() {
       <header>
         <div>
           <h1>ABE 智能开发工作台</h1>
-          <p className="sub">需求 → 策略 → 知识依据 → 可运行代码，一条链路完成</p>
+          <p className="sub">需求 → 策略 → CA 授权 → 可信执行</p>
         </div>
         <HealthBar health={health} />
       </header>
 
+      <CaWorkbench incoming={result?.codegen?.task} onAuth={setAuthenticated} />
       <div className="grid">
         <section className="card">
           <h2>① 需求</h2>
+          <p className="muted">可选模型流程：会调用已配置的模型 API，可能产生费用。仅演示 CA 时使用上方直接策略输入，无需启动网关和知识库。</p>
           <textarea
             value={requirement}
             onChange={(e) => setRequirement(e.target.value)}
@@ -93,8 +99,8 @@ export default function App() {
               </button>
             ))}
           </div>
-          <button className="primary" onClick={run} disabled={loading || !requirement.trim()}>
-            {loading ? '执行中…' : '运行全链路'}
+          <button className="primary" onClick={run} disabled={!authenticated || loading || !requirement.trim()}>
+            {!authenticated ? '请先登录' : loading ? '整理需求中…' : '整理需求并创建 CA 任务'}
           </button>
           {error && <div className="error">{error}</div>}
           {result?.stage === 'error' && <div className="error">{result.error}</div>}
@@ -162,6 +168,7 @@ export default function App() {
               {plan.explanation && <div className="muted">{plan.explanation}</div>}
             </>
           )}
+          {result?.codegen?.task && <p role="status">任务已创建，请到上方 CA 工作台核对策略并确认执行；当前尚未执行。</p>}
           {result && !exec && result.codegen?.error && (
             <div className="error">代码生成服务不可用：{result.codegen.error}</div>
           )}

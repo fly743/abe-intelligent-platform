@@ -44,11 +44,13 @@ public class OrchestrationService {
         this.historyService = historyService;
     }
 
+    /** 将首页需求转给网关；待确认任务只返回给当前请求，不进入公共历史。 */
     public Map<String, Object> dispatch(Map<String, Object> request) {
         long start = System.currentTimeMillis();
         String prompt = str(request.get("prompt"), str(request.get("question"), ""));
         request.put("prompt", prompt);
         request.put("question", prompt);
+        request.put("requirement", str(request.get("requirement"), prompt));
         request.putIfAbsent("model", modelName);
         request.put("modelProvider", modelProvider);
         request.put("source", "module-c-web");
@@ -84,13 +86,16 @@ public class OrchestrationService {
         } else if (stageError) {
             timeline.add(step("网关解析需求失败", "error", String.valueOf(upstreamMap.get("error"))));
         } else {
-            timeline.add(step("汇总 A/B 结果", "success", "由编排网关串联知识问答与代码验证"));
+            timeline.add(step("汇总 A/B 结果", "success", "查看知识问答及待确认任务"));
         }
         result.put("timeline", timeline);
 
         long duration = System.currentTimeMillis() - start;
         result.put("durationMs", duration);
-        historyService.save(request, result, duration, success);
+        Map<String, Object> codegen = asMap(result.get("codegen"));
+        if (codegen == null || codegen.get("task") == null) {
+            historyService.save(request, result, duration, success);
+        }
         return result;
     }
 
