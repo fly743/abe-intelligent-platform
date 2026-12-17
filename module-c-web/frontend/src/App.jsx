@@ -79,6 +79,13 @@ function Workbench({ user, onLogout }) {
     setActive('codegen')
   }
 
+  const clearTask = useCallback(() => {
+    const url = new URL(window.location.href)
+    url.searchParams.delete('task')
+    window.history.replaceState(window.history.state, '', url)
+    setTaskId(null)
+  }, [])
+
   async function logout() {
     setLoggingOut(true)
     setLogoutError('')
@@ -132,7 +139,7 @@ function Workbench({ user, onLogout }) {
           </div>
           {active === 'home' && <HomePage status={status} onNavigate={setActive} onOpenTask={selectTask} />}
           {active === 'qa' && <QaPage status={status} />}
-          {active === 'codegen' && <CodeGenPage taskId={taskId} onOpenTask={selectTask}
+          {active === 'codegen' && <CodeGenPage taskId={taskId} onTaskUnavailable={clearTask}
             onRequestAttributes={() => setActive('attribute-requests')} />}
           {active === 'attribute-requests' && <AttributeRequestsPage />}
           {active === 'registry' && user.role === 'ADMIN' && <div className="result-stack">
