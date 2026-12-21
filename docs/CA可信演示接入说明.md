@@ -64,8 +64,8 @@ node server.mjs
 ```
 
 ```powershell
-# 从仓库根目录启动独立的基础工作台
-Set-Location web
+# 从仓库根目录启动 C 模块前端
+Set-Location module-c-web\frontend
 npm ci
 npm run dev
 ```

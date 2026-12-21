@@ -19,6 +19,5 @@
 | `module-d-integration/` | 集成服务，提供网关所需的 RAG 与策略解析接口 |
 | `orchestrator/` | 编排问答、需求解析和待确认任务创建 |
 | `harness-plugin/` | DeepSeek Harness 问答与任务创建工具 |
-| `web/` | 独立的基础 CA 工作台，可直接输入访问策略 |
 
 请将 API Key、数据库密码、环境文件和本机 CA 密钥留在本机。
