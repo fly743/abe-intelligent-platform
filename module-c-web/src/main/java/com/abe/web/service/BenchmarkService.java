@@ -1,3 +1,4 @@
+
 package com.abe.web.service;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -26,7 +27,7 @@ public class BenchmarkService {
     private String server2Name;
     @Value("${abe.benchmark.server2.url:http://192.168.1.100:8090}")
     private String server2Url;
-    @Value("${abe.benchmark.ask-path:/api/orchestrate}")
+    @Value("${abe.benchmark.ask-path:/api/qa}")
     private String askPath;
     @Value("${abe.model.name:gpt-4o-mini}")
     private String modelName;
@@ -112,9 +113,23 @@ public class BenchmarkService {
         body.put("question", question);
         body.put("prompt", question);
         body.put("model", model);
+        body.put("topK", 5);
         body.put("benchmark", true);
 
-        Object response = upstreamService.post(url + askPath, body);
+        Object response;
+        try {
+            response = upstreamService.post(url + askPath, body);
+        } catch (RuntimeException ex) {
+            Map<String, Object> failed = new LinkedHashMap<>();
+            failed.put("name", name);
+            failed.put("url", url);
+            failed.put("success", false);
+            failed.put("durationMs", System.currentTimeMillis() - start);
+            failed.put("answer", "");
+            failed.put("answerLength", 0);
+            failed.put("error", ex.getMessage());
+            return failed;
+        }
         long duration = System.currentTimeMillis() - start;
         boolean success = !(response instanceof Map<?, ?> map && Boolean.FALSE.equals(map.get("success")));
         String answer = extractAnswer(response);

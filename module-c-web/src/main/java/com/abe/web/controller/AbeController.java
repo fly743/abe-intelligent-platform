@@ -119,7 +119,6 @@ public class AbeController {
         cases.add(testCase("P-01", "性能测试", "单轮问答耗时", "记录 A 模块问答响应时间，连续执行 10 次并统计平均值", "前端计时 + C/网关日志"));
         cases.add(testCase("P-02", "性能测试", "代码生成验证耗时", "记录策略解析、代码生成、Docker 编译和执行总耗时", "B 模块返回 durationMs"));
         cases.add(testCase("P-03", "性能测试", "全链路耗时", "记录需求解析到代码验证完成的端到端耗时，目标约 4~6 秒", "C 模块 timeline / 网关 totalMs"));
-        cases.add(testCase("P-04", "性能测试", "AB 服务器对照", "同一问题分别请求两台服务器，比较成功率、耗时和回答完整度", "/api/benchmark/compare"));
         cases.add(testCase("S-01", "安全测试", "非法策略拒绝", "输入非法策略或危险代码，系统应拒绝执行并返回错误分析", "B 模块校验"));
         cases.add(testCase("S-02", "安全测试", "越权属性拒绝", "用户属性不满足策略时返回 POLICY_NOT_SATISFIED，而不是解密成功", "B 模块策略判定"));
         cases.add(testCase("S-03", "安全测试", "输入校验", "对 policy、attributes、plaintext 做长度、字符和 JSON 格式校验", "C/B 模块"));

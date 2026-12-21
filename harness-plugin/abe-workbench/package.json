@@ -1,0 +1,42 @@
+{
+  "name": "harness-plugin-abe-workbench",
+  "version": "0.1.0",
+  "description": "调用 ABE 联动工作台后端，返回问答、访问策略与代码生成任务摘要，并提示前往工作台查看完整过程",
+  "displayName": "ABE联动工作台",
+  "title": "ABE联动工作台",
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./package.json": "./package.json",
+    "./cordis.patch.yml": "./cordis.patch.yml"
+  },
+  "files": [
+    "lib",
+    "src",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml",
+      "title": {
+        "zh-CN": "ABE联动工作台",
+        "en-US": "ABE Workbench"
+      },
+      "description": {
+        "zh-CN": "调用 C 模块后端，返回问答/策略/任务摘要并提示工作台网址",
+        "en-US": "Call the C module backend and return answers with the workbench URL"
+      }
+    }
+  },
+  "keywords": [
+    "dsh-plugin",
+    "dsh-bundle",
+    "deepseek-harness"
+  ],
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "*",
+    "@deepseek-ai/dsh-tools": "*"
+  }
+}

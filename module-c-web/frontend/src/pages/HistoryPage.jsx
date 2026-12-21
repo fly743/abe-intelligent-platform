@@ -1,62 +1,91 @@
 import { useEffect, useState } from 'react'
 import { abeApi } from '../api/abeApi.js'
-import { Card, JsonBlock, Loading, Badge } from '../components/ui.jsx'
+import { Card, Badge, JsonBlock, EmptyState, ResultBanner, Loading } from '../components/ui.jsx'
 
 export default function HistoryPage() {
-  const [history, setHistory] = useState([])
-  const [loading, setLoading] = useState(true)
+  const [items, setItems] = useState([])
   const [selected, setSelected] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [message, setMessage] = useState('')
 
   const load = async () => {
     setLoading(true)
+    setError('')
     try {
-      const res = await abeApi.getHistory()
-      setHistory(res.data || res || [])
+      const response = await abeApi.getHistory()
+      const list = response.data ?? response
+      const safe = Array.isArray(list) ? list : []
+      setItems(safe)
+      setSelected(safe[0] || null)
+    } catch (failure) {
+      setError(failure.message)
     } finally {
       setLoading(false)
     }
   }
 
-  useEffect(() => {
-    load()
-  }, [])
+  useEffect(() => { load() }, [])
 
   const clear = async () => {
-    if (!window.confirm('确定清空当前后端内存中的调用历史吗？')) return
-    await abeApi.clearHistory()
-    setSelected(null)
-    load()
+    if (!window.confirm('确认清空全部调用历史吗？此操作不可恢复。')) return
+    try {
+      await abeApi.clearHistory()
+      setItems([])
+      setSelected(null)
+      setMessage('调用历史已清空。')
+    } catch (failure) {
+      setError(failure.message)
+    }
   }
 
   return (
-    <div className="page-grid two-col">
+    <div className="page-stack">
       <Card
-        title="联动调用历史"
-        desc="记录每次自然语言请求、插件来源、模型、耗时和成功状态；当前为后端内存存储，重启后清空。"
-        extra={<button className="ghost-btn" onClick={clear}>清空历史</button>}
+        title="调用历史"
+        desc="记录最近 100 条经 C 后端统一入口的请求，便于回溯问题与整理测试材料。"
+        extra={
+          <div className="row-actions">
+            <button type="button" className="ghost-btn" onClick={load} disabled={loading}>{loading ? '刷新中…' : '刷新'}</button>
+            <button type="button" className="ghost-btn danger" onClick={clear} disabled={!items.length}>清空历史</button>
+          </div>
+        }
       >
-        {loading ? <Loading /> : history.length === 0 ? (
-          <div className="empty-state"><div className="empty-icon">HIS</div><strong>暂无历史记录</strong><p>在联动工作台提交一次请求后，这里会显示记录。</p></div>
-        ) : (
-          <div className="history-list">
-            {history.map((item) => (
-              <button key={item.id} className={`history-item ${selected?.id === item.id ? 'active' : ''}`} onClick={() => setSelected(item)}>
-                <div className="history-item-head">
-                  <Badge tone={item.success ? 'green' : 'red'}>{item.success ? '成功' : '失败'}</Badge>
-                  <span>{item.time}</span>
-                  <span>{item.durationMs} ms</span>
-                </div>
-                <strong>{item.prompt || '未命名请求'}</strong>
-                <p>插件：{item.plugin || 'auto'} · 模型：{item.model || 'backend-config'} · 用户：{item.userId || '—'}</p>
-              </button>
-            ))}
+        {message && <ResultBanner tone="success" title={message} />}
+        {error && <ResultBanner tone="error" title="加载失败" desc={error} />}
+        {loading && !items.length && <Loading text="正在读取调用历史…" />}
+        {!loading && !items.length && !error && <EmptyState title="暂无调用记录" desc="在工作台发起一次自然语言请求后会记录在这里。" icon="史" />}
+
+        {!!items.length && (
+          <div className="history-layout">
+            <div className="history-list">
+              {items.map((item) => (
+                <button key={item.id} type="button" className={`history-item ${selected?.id === item.id ? 'active' : ''}`} onClick={() => setSelected(item)}>
+                  <div className="history-item-head">
+                    <strong>{item.prompt ? item.prompt.slice(0, 26) : '（无输入）'}</strong>
+                    <Badge tone={item.success ? 'green' : 'red'}>{item.success ? '成功' : '失败'}</Badge>
+                  </div>
+                  <p>{item.time} · {item.durationMs ?? '—'} ms · {item.plugin || 'auto'}</p>
+                </button>
+              ))}
+            </div>
+            <div className="history-detail">
+              {selected ? (
+                <>
+                  <div className="policy-card">
+                    <div className="policy-row"><span>请求内容</span><p>{selected.prompt || '—'}</p></div>
+                    <div className="policy-row"><span>时间 / 耗时</span><p>{selected.time || '—'} · {selected.durationMs ?? '—'} ms</p></div>
+                    <div className="policy-row"><span>调用插件</span><p>{selected.plugin || 'auto'}</p></div>
+                    <div className="policy-row"><span>调用用户</span><p>{selected.userId || '匿名'}</p></div>
+                  </div>
+                  <JsonBlock data={selected} title="完整记录 JSON" />
+                </>
+              ) : (
+                <EmptyState title="选择左侧记录查看详情" icon="史" />
+              )}
+            </div>
           </div>
         )}
-      </Card>
-
-      <Card title="历史详情">
-        {!selected && <div className="empty-state"><div className="empty-icon">JSON</div><strong>选择一条记录</strong><p>查看完整请求和响应 JSON。</p></div>}
-        {selected && <JsonBlock data={selected} title="历史记录完整内容" />}
       </Card>
     </div>
   )

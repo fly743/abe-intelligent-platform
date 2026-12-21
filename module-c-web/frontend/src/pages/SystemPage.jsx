@@ -1,39 +1,52 @@
-import { Card, StatusPill, Badge } from '../components/ui.jsx'
+import { Card, Badge, ResultBanner, StatusPill } from '../components/ui.jsx'
 
 const ENDPOINTS = [
-  ['GET', '/api/system/status', 'C 后端统一读取 8090 网关健康状态'],
-  ['POST', '/api/chat/dispatch', '首页自然语言多插件联动，可生成待确认任务'],
-  ['POST', '/api/qa/ask', 'A 模块知识问答，转发到 8090 /api/qa'],
-  ['POST', '/api/qa/extract-policy', 'A 模块需求转访问策略，转发到 8090 /api/extract'],
-  ['POST', '/api/benchmark/compare', '两台服务器 AB 对照测评'],
-  ['GET', '/api/history', '联动调用历史'],
-  ['GET', '/api/integration/cases', '集成测试用例清单']
+  { method: 'GET', path: '/api/system/status', desc: 'C 后端汇总插件健康状态' },
+  { method: 'POST', path: '/api/chat/dispatch', desc: '自然语言统一入口：请求经 8090 编排网关调度 A/B 插件' },
+  { method: 'POST', path: '/api/qa/ask', desc: '知识问答：直接调用 A 模块 RAG 问答' },
+  { method: 'POST', path: '/api/qa/extract-policy', desc: '策略解析：自然语言需求 → ABE 访问策略与属性' },
+  { method: 'GET', path: '/api/history', desc: '读取最近 100 条调用记录' },
+  { method: 'DELETE', path: '/api/history', desc: '清空调用历史' },
+  { method: 'GET', path: '/api/integration/cases', desc: '获取内置集成测试用例清单' },
+  { method: 'GET', path: '/api/auth/* 与 /api/ca/*', desc: '由 Vite 代理转发到 B 模块 8081：登录注册、属性签发、任务执行' }
 ]
 
-export default function SystemPage({ status, onRefresh, loading }) {
+const FLOW = [
+  { title: 'React 前端', desc: 'Vite 5173 · 联动工作台与各功能页面', badge: '展示层' },
+  { title: 'C 模块 SpringBoot 后端', desc: '8088 · 统一 API、状态汇总、历史与测试用例', badge: '聚合层' },
+  { title: 'Node 编排网关', desc: '8090 · 理解需求并调度 A/B 插件', badge: '编排层' },
+  { title: 'A 模块 & B 模块', desc: 'A：8080 RAG 问答；B：8081 CA 授权、属性签发与任务执行', badge: '能力层' }
+]
+
+export default function SystemPage({ status, error, loading, onRefresh }) {
   const plugins = status?.plugins || []
+
   return (
-    <div className="stack">
+    <div className="page-stack">
+      {error && <ResultBanner tone="error" title="无法获取系统状态" desc={error} />}
+
       <Card
-        title="插件运行状态与说明"
-        desc="C 后端统一调用 8090 编排网关的 /api/health；网关再探测 A/RAG 与 B/CodeGen。"
-        extra={<button className="primary-btn" onClick={onRefresh} disabled={loading}>{loading ? '刷新中...' : '立即刷新'}</button>}
+        title="插件运行状态"
+        desc="每 15 秒自动刷新一次，也可点击右上角「刷新状态」立即探测。"
+        extra={<StatusPill status={status?.overallOnline > 0 ? 'online' : 'offline'} text={`${status?.overallOnline ?? 0}/${status?.pluginCount ?? plugins.length} 在线`} />}
       >
+        {loading && !status && <p className="muted-text">正在探测插件状态…</p>}
+        {!loading && plugins.length === 0 && <p className="muted-text">暂无插件状态数据，请确认 C 后端已启动。</p>}
         <div className="plugin-card-grid">
           {plugins.map((plugin) => (
-            <div className={`plugin-card ${plugin.reachable ? 'online' : 'offline'}`} key={plugin.key}>
+            <div key={plugin.key} className={`plugin-card ${plugin.reachable ? 'online' : 'offline'}`}>
               <div className="plugin-card-head">
-                <div className="plugin-icon">{plugin.key}</div>
+                <div className="plugin-icon">{plugin.key?.toUpperCase?.() || 'PL'}</div>
                 <div>
                   <strong>{plugin.name}</strong>
-                  <p>{plugin.description}</p>
+                  <Badge tone={plugin.reachable ? 'green' : 'red'}>{plugin.reachable ? '在线' : '离线'}</Badge>
                 </div>
-                <StatusPill status={plugin.reachable ? 'online' : 'offline'} />
               </div>
+              <p className="plugin-desc">{plugin.description}</p>
               <div className="plugin-meta">
-                <span>探测地址：<code>{plugin.probeUrl}</code></span>
-                <span>HTTP：{plugin.httpStatus || '—'}</span>
-                <span>延迟：{plugin.latencyMs ?? '—'} ms</span>
+                <span>探测地址：<code>{plugin.probeUrl || '—'}</code></span>
+                <span>HTTP 状态：{plugin.httpStatus ?? '—'}</span>
+                <span>响应耗时：{plugin.latencyMs != null ? `${plugin.latencyMs} ms` : '—'}</span>
               </div>
               {plugin.error && <p className="error-text">{plugin.error}</p>}
             </div>
@@ -41,45 +54,42 @@ export default function SystemPage({ status, onRefresh, loading }) {
         </div>
       </Card>
 
-      <div className="page-grid two-col">
-        <Card title="模型路由策略" desc="模型由后端配置。">
-          <div className="model-card">
-            <Badge tone="green">后端统一配置</Badge>
-            <h3>{status?.model?.provider || 'gpt'} / {status?.model?.name || 'gpt-4o-mini'}</h3>
-            <p>路由模式：{status?.model?.routeMode || 'backend-config'}</p>
-            <p>{status?.model?.note || '模型由 A/D 集成服务或编排层配置，前端只展示当前策略。'}</p>
-          </div>
-        </Card>
 
-        <Card title="系统集成架构">
-          <div className="architecture-flow">
-            <div><strong>React 工作台</strong><span>5173 / 左侧导航 / 对话框 / 结果展示</span></div>
-            <i>→</i>
-            <div><strong>C 模块 SpringBoot</strong><span>8088 / 聚合调度 / 历史记录 / 测试分析</span></div>
-            <i>→</i>
-            <div><strong>Node 编排网关</strong><span>8090 /api/orchestrate、/api/qa、/api/codegen</span></div>
-            <i>→</i>
-            <div><strong>A / B 插件</strong><span>A=8080 知识问答与策略解析；B=8081 CA 授权与任务执行</span></div>
-          </div>
-        </Card>
-      </div>
+      <Card title="请求链路" desc="一次自然语言请求从前端到插件再回到前端的完整路径。">
+        <div className="architecture-flow">
+          {FLOW.map((item, index) => (
+            <div key={item.title} className="architecture-node">
+              <Badge tone="blue">{item.badge}</Badge>
+              <strong>{item.title}</strong>
+              <p>{item.desc}</p>
+              {index < FLOW.length - 1 && <span className="architecture-arrow">→</span>}
+            </div>
+          ))}
+        </div>
+      </Card>
 
-      <Card title="C 模块对外接口清单" desc="开发环境中，以下接口由 Vite 代理到 C（8088）。登录和 CA 接口由 Vite 代理到 B（8081）。">
+      <Card title="后端接口一览" desc="C 模块后端对外提供的 REST 接口。">
         <div className="table-wrap">
           <table>
-            <thead><tr><th>方法</th><th>路径</th><th>说明</th></tr></thead>
+            <thead><tr><th style={{ width: 110 }}>方法</th><th style={{ width: 320 }}>路径</th><th>说明</th></tr></thead>
             <tbody>
-              {ENDPOINTS.map(([method, path, desc]) => (
-                <tr key={path}>
-                  <td><span className={`method ${method.toLowerCase()}`}>{method}</span></td>
-                  <td><code>{path}</code></td>
-                  <td>{desc}</td>
+              {ENDPOINTS.map((item) => (
+                <tr key={item.path}>
+                  <td><span className={`method ${item.method.toLowerCase().split(' ')[0]}`}>{item.method}</span></td>
+                  <td><code>{item.path}</code></td>
+                  <td>{item.desc}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       </Card>
+
+      {onRefresh && (
+        <div className="form-actions">
+          <button type="button" className="ghost-btn" onClick={onRefresh} disabled={loading}>{loading ? '刷新中…' : '立即刷新状态'}</button>
+        </div>
+      )}
     </div>
   )
 }

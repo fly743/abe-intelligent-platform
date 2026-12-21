@@ -1,101 +1,144 @@
 import { useState } from 'react'
 import { abeApi } from '../api/abeApi.js'
-import { Card, JsonBlock, Loading, ResultBanner, Badge } from '../components/ui.jsx'
+import { Card, Badge, ResultBanner, Loading, EmptyState, Markdown } from '../components/ui.jsx'
+import { recordBenchmarkEvidence } from '../store/evidenceStore.js'
 
-const DEFAULT_QUESTION = '解释 CP-ABE 的访问控制流程，并给出 student AND xidian 策略下的授权判断示例。'
+/** 把可能是对象/数组的错误信息转成可渲染文本，避免 React 渲染对象导致白屏。 */
+function toText(value, fallback) {
+  if (value === null || value === undefined || value === '') return fallback
+  if (typeof value === 'string') return value
+  try {
+    const inner = value.upstreamError || value.message || value.error
+    if (typeof inner === 'string' && inner.trim()) return inner
+    const text = JSON.stringify(value)
+    return text.length > 300 ? `${text.slice(0, 300)}…` : text
+  } catch {
+    return fallback
+  }
+}
 
 export default function BenchmarkPage({ status }) {
-  const [question, setQuestion] = useState(DEFAULT_QUESTION)
-  const [loading, setLoading] = useState(false)
+  const [question, setQuestion] = useState('解释 CP-ABE 与传统公钥加密的区别，并说明它适合哪些场景。')
   const [result, setResult] = useState(null)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
 
-  const run = async () => {
-    if (!question.trim() || loading) return
+  const servers = status?.benchmark ? [status.benchmark.server1, status.benchmark.server2].filter(Boolean) : []
+  const model = status?.model
+
+  const run = async (event) => {
+    event.preventDefault()
+    const text = question.trim()
+    if (!text) {
+      setError('请输入要对比的测试问题。')
+      return
+    }
     setLoading(true)
-    setResult(null)
+    setError('')
     try {
-      const res = await abeApi.compareBenchmark({ prompt: question, question, model: status?.model?.name })
-      setResult(res.data || res)
-    } catch (error) {
-      setResult({ success: false, message: error.message })
+      const response = await abeApi.compareBenchmark({ prompt: text, question: text, model: model?.name })
+      const bench = response.data ?? response
+      recordBenchmarkEvidence(bench)
+      setResult(bench)
+    } catch (failure) {
+      setError(failure.message)
+      setResult(null)
     } finally {
       setLoading(false)
     }
   }
 
-  const exportJson = () => {
-    const blob = new Blob([JSON.stringify(result, null, 2)], { type: 'application/json;charset=utf-8' })
+  const exportResult = () => {
+    if (!result) return
+    const blob = new Blob([JSON.stringify(result, null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `abe-benchmark-${Date.now()}.json`
-    a.click()
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `abe-benchmark-${Date.now()}.json`
+    link.click()
     URL.revokeObjectURL(url)
   }
 
-  const servers = result?.servers || []
   const summary = result?.summary
+  const serverResults = result?.servers || []
 
   return (
-    <div className="stack">
+    <div className="page-stack">
       <Card
-        title="两台服务器 AB 对照测评"
-        desc="对应老师新增要求：在实际运行验收中进行测评。同一问题分别请求两套 A/编排服务，记录成功率、耗时、回答长度和原始返回。"
-        extra={<Badge tone="blue">模型由后端配置，前端不提供切换按钮</Badge>}
+        title="AB 对照测评"
+        desc="同一个问题分别发送到两台部署服务器，对比响应时延、回答长度与成功率，用于评估不同后端的实际表现。"
+        extra={<Badge tone={model?.name ? 'blue' : 'gray'}>模型：{model?.name || '后端配置'}</Badge>}
       >
         <div className="benchmark-config">
-          <div><span>服务器 A</span><strong>{status?.benchmark?.server1?.name || '服务器A'}</strong><code>{status?.benchmark?.server1?.url || 'http://localhost:8090'}</code></div>
-          <div><span>服务器 B</span><strong>{status?.benchmark?.server2?.name || '服务器B'}</strong><code>{status?.benchmark?.server2?.url || 'http://第二台IP:8090'}</code></div>
-          <div><span>当前模型策略</span><strong>{status?.model?.provider} / {status?.model?.name}</strong><code>{status?.model?.routeMode}</code></div>
+          {servers.map((server, index) => (
+            <div className="benchmark-config-item" key={server.url || index}>
+              <span>{server.name || `服务器 ${index + 1}`}</span>
+              <code>{server.url || '未配置'}</code>
+            </div>
+          ))}
         </div>
-        <textarea className="large-textarea" rows={4} value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="输入用于 AB 对照的同一道测试题..." />
-        <div className="form-actions">
-          <button className="primary-btn" onClick={run} disabled={loading || !question.trim()}>{loading ? '两台服务器实际测评中...' : '开始 AB 对照测评'}</button>
-          <button className="ghost-btn" onClick={exportJson} disabled={!result}>导出测评 JSON</button>
-        </div>
-        {loading && <Loading text="正在并行请求两台服务器，等待实际问答结果..." />}
+        <form className="ca-form" onSubmit={run}>
+          <label className="field">
+            <span>测试问题</span>
+            <textarea rows={3} value={question} onChange={(event) => setQuestion(event.target.value)} placeholder="输入用于对照测评的问题" />
+          </label>
+          <div className="form-actions">
+            <button type="submit" className="primary-btn" disabled={loading}>{loading ? '正在对比…' : '开始对照测评'}</button>
+            {result && <button type="button" className="ghost-btn" onClick={exportResult}>导出 JSON 报告</button>}
+          </div>
+        </form>
+        <p className="muted-text">回答所用模型由后端统一配置，前端只展示测评结果，不提供模型切换入口。</p >
       </Card>
 
-      {result && (
+      {error && <ResultBanner tone="error" title="测评失败" desc={error} />}
+      {loading && <Card><Loading text="正在同时请求两台服务器，最长等待 30 秒…" /></Card>}
+
+      {!loading && !result && !error && (
+        <Card><EmptyState title="暂无测评结果" desc="提交测试问题后，两台服务器的回答会并排展示。" icon="测" /></Card>
+      )}
+
+      {!loading && result && (
         <>
-          <Card title="测评汇总">
-            <ResultBanner tone={summary?.successCount > 0 ? 'success' : 'error'} title={summary?.winnerByLatency || '测评完成'} desc={summary?.note || result.message} />
-            <div className="summary-grid four">
-              <div><span>成功服务器</span><strong>{summary?.successCount ?? 0}/{summary?.serverCount ?? 2}</strong></div>
-              <div><span>平均耗时</span><strong>{summary?.averageLatencyMs ?? 0} ms</strong></div>
-              <div><span>最快成功节点</span><strong>{summary?.winnerByLatency || '—'}</strong></div>
-              <div><span>测试问题</span><strong className="ellipsis">{result.question?.slice(0, 24) || '—'}</strong></div>
-            </div>
-          </Card>
+          {summary && (
+            <Card title="测评摘要" desc={toText(summary.note, `测试问题：${result.question || question}`)}>
+              <div className="summary-grid four">
+                <div><span>成功服务器</span><strong>{summary.successCount ?? 0}/{summary.serverCount ?? serverResults.length}</strong></div>
+                <div><span>平均时延</span><strong>{summary.averageLatencyMs ?? '—'} ms</strong></div>
+                <div><span>时延最优</span><strong>{summary.winnerByLatency || '—'}</strong></div>
+                <div><span>测试问题字数</span><strong>{(result.question || question).length}</strong></div>
+              </div>
+            </Card>
+          )}
 
           <div className="benchmark-columns">
-            {servers.map((server, index) => (
-              <Card key={index} title={server.name} desc={server.url} extra={<Badge tone={server.success ? 'green' : 'red'}>{server.success ? '成功' : '失败'}</Badge>}>
-                <div className="summary-grid">
-                  <div><span>耗时</span><strong>{server.durationMs ?? '—'} ms</strong></div>
-                  <div><span>回答长度</span><strong>{server.answerLength ?? 0} 字</strong></div>
+            {serverResults.map((server, index) => (
+              <Card
+                key={server.name || index}
+                title={server.name || `服务器 ${index + 1}`}
+                desc={server.url}
+                extra={<Badge tone={server.success ? 'green' : 'red'}>{server.success ? `${server.durationMs ?? '—'} ms` : '失败'}</Badge>}
+              >
+                <div className="result-stack">
+                  {!server.success && <ResultBanner tone="error" title="该服务器未返回有效回答" desc={toText(server.error, '请检查部署地址与网络连通性。')} />}
+                  {server.success && (
+                    <>
+                      <div className="answer-meta">回答长度：{server.answerLength ?? (typeof server.answer === 'string' ? server.answer.length : 0)} 字符</div>
+                      {typeof server.answer === 'string' && server.answer.trim()
+                        ? <div className="answer-box"><Markdown text={server.answer} /></div>
+                        : <div className="answer-box plain">{toText(server.answer, '（空回答）')}</div>}
+                    </>
+                  )}
+                  {server.rawResponse && (
+                    <details className="json-details">
+                      <summary>原始响应</summary>
+                      <pre className="json-block">{typeof server.rawResponse === 'string' ? server.rawResponse : JSON.stringify(server.rawResponse, null, 2)}</pre>
+                    </details>
+                  )}
                 </div>
-                <div className="answer-box">{server.answer || '未解析到文本答案，请查看原始返回。'}</div>
-                <JsonBlock data={server.rawResponse || server.error} title="服务器原始返回" />
               </Card>
             ))}
           </div>
-
-          <Card title="完整测评记录">
-            <JsonBlock data={result} title="AB 测评完整 JSON" />
-          </Card>
         </>
-      )}
-
-      {!result && !loading && (
-        <Card title="测评说明">
-          <div className="capability-list">
-            <div><strong>同题对照</strong><span>两台服务器使用相同问题、相同模型策略和相同超时设置。</span></div>
-            <div><strong>实际运行</strong><span>不是静态截图对比，而是通过 C 后端真实请求 A/编排服务并记录响应。</span></div>
-            <div><strong>指标记录</strong><span>记录成功率、响应耗时、回答长度、错误信息和原始 JSON。</span></div>
-            <div><strong>验收演示</strong><span>答辩时可展示插件安装/知识库完善前后的回答差异，以及两台服务器的对照结果。</span></div>
-          </div>
-        </Card>
       )}
     </div>
   )

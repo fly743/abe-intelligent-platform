@@ -1,3 +1,4 @@
+
 const BASE_URL = import.meta.env.VITE_API_BASE || '/api'
 
 async function request(path, options = {}) {
@@ -25,7 +26,7 @@ async function request(path, options = {}) {
     }
 
     if (!response.ok) {
-      throw new Error(data.message || `请求失败：HTTP ${response.status}`)
+      throw new Error(data.message || data.msg || `请求失败：HTTP ${response.status}`)
     }
     return data
   } finally {
@@ -38,17 +39,40 @@ export const abeApi = {
   dispatch: (body) => request('/chat/dispatch', { method: 'POST', body: JSON.stringify(body) }),
   askQa: (body) => request('/qa/ask', { method: 'POST', body: JSON.stringify(body) }),
   extractPolicy: (body) => request('/qa/extract-policy', { method: 'POST', body: JSON.stringify(body) }),
-  compareBenchmark: (body) => request('/benchmark/compare', { method: 'POST', body: JSON.stringify(body) }),
   getHistory: () => request('/history'),
   clearHistory: () => request('/history', { method: 'DELETE' }),
   getIntegrationCases: () => request('/integration/cases')
+}
+
+/** 从任意结构的返回里递归找一段文本，兼容网关不同版本的字段命名。 */
+function deepFind(value, keys, depth = 0) {
+  if (value == null || depth > 6) return ''
+  if (typeof value === 'string') return ''
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const found = deepFind(item, keys, depth + 1)
+      if (found) return found
+    }
+    return ''
+  }
+  if (typeof value === 'object') {
+    for (const key of keys) {
+      const item = value[key]
+      if (typeof item === 'string' && item.trim()) return item
+    }
+    for (const item of Object.values(value)) {
+      const found = deepFind(item, keys, depth + 1)
+      if (found) return found
+    }
+  }
+  return ''
 }
 
 export function extractAnswer(payload) {
   if (!payload) return ''
   const root = payload.data ?? payload
   if (typeof root === 'string') return root
-  const candidates = [
+  const direct = [
     root.answer,
     root.answerText,
     root.content,
@@ -60,6 +84,44 @@ export function extractAnswer(payload) {
     root.qa?.data?.answer,
     root.orchestratorResponse?.answer,
     root.orchestratorResponse?.data?.answer
-  ]
-  return candidates.find((item) => typeof item === 'string' && item.trim()) || ''
+  ].find((item) => typeof item === 'string' && item.trim())
+  if (direct) return direct
+  return deepFind(root, ['answer', 'answerText', 'content', 'response', 'text'])
+}
+
+/** 找 A 模块返回的问答文本（含引用）。 */
+export function extractQa(payload) {
+  const root = payload?.data ?? payload
+  if (!root) return null
+  const qa = root.qa || root.answer || root.knowledge || null
+  if (!qa) return null
+  const answer = typeof qa === 'string' ? qa : extractAnswer(qa)
+  const citations = (typeof qa === 'object' && (qa.citations || qa.sources || qa.references)) || []
+  return { raw: qa, answer, citations }
+}
+
+/** 从返回里递归找生成代码字符串。 */
+export function extractSourceCode(payload) {
+  const found = []
+  const walk = (value, depth = 0) => {
+    if (found.length || depth > 7 || value == null) return
+    if (typeof value === 'string') {
+      if (value.length > 60 && /(public\s+class|import\s+[A-Za-z_]+\.|class\s+AbeExample|ABE)/.test(value)) {
+        found.push(value)
+      }
+      return
+    }
+    if (Array.isArray(value)) {
+      value.forEach((item) => walk(item, depth + 1))
+      return
+    }
+    if (typeof value === 'object') {
+      Object.entries(value).forEach(([key, item]) => {
+        if (/source|code|java|generated/i.test(key)) walk(item, depth + 1)
+        else walk(item, depth + 1)
+      })
+    }
+  }
+  walk(payload)
+  return found[0] || ''
 }

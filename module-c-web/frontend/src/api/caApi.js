@@ -1,4 +1,4 @@
-/** 使用同源 Session 访问 B，保留 HTTP 错误供页面判断。 */
+/** 使用同源 Session 访问 B 模块 CA 服务，保留 HTTP 错误供页面判断。 */
 async function request(path, options, protectedRoute = true) {
   let response
   try {

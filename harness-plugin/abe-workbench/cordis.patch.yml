@@ -1,0 +1,3 @@
+- insert:
+    - id: abe-workbench
+      name: 'harness-plugin-abe-workbench'

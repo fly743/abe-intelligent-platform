@@ -19,3 +19,14 @@ module-a-rag/evaluation/reports/
 # web 前端
 node_modules/
 web/dist/
+
+# local secrets / runtime
+deploy/.env
+module-b-codegen/ca-admin.properties
+module-b-codegen/ca-key.properties
+module-b-codegen/secrets/
+.dsh/
+**/.dsh/
+**/credentials.yaml
+**/.credentials.yaml
+
