@@ -1,4 +1,5 @@
 import { StatusPill } from './ui.jsx'
+import { effectiveFeatureState, harnessAvailable, harnessStateOf, labelOf, stateOf } from '../lib/status.js'
 
 const icons = {
   home: 'M4 11.5 12 4l8 7.5M6 10v10h12V10',
@@ -10,6 +11,13 @@ const icons = {
 
 export default function Sidebar({ items, active, onSelect, status }) {
   const plugins = status?.plugins || []
+  const harnessPlugins = status?.harnessPlugins?.plugins || []
+  const harnessReady = harnessAvailable(status)
+  const disabledCount = status?.disabledCount ?? plugins.filter((p) => stateOf(p) === 'disabled').length
+  const offlineCount = status?.offlineCount ?? plugins.filter((p) => stateOf(p) === 'offline').length
+  const harnessEnabled = harnessPlugins.filter((p) => harnessStateOf(p) === 'enabled').length
+  const harnessLabel = (state) => state === 'enabled' ? '已启用' : state === 'disabled' ? '已禁用' : state === 'not_loaded' ? '未装载' : '未知'
+
   return (
     <aside className="sidebar">
       <div className="brand">
@@ -21,38 +29,76 @@ export default function Sidebar({ items, active, onSelect, status }) {
       </div>
 
       <nav className="nav-list">
-        {items.map((item) => (
-          <button
-            key={item.id}
-            className={`nav-item ${active === item.id ? 'active' : ''}`}
-            onClick={() => onSelect(item.id)}
-            title={item.desc}
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-              <path d={icons[item.icon] || icons.home} />
-            </svg>
-            <span>{item.label}</span>
-          </button>
-        ))}
+        {items.map((item) => {
+          const state = item.feature ? effectiveFeatureState(status, item.feature) : 'online'
+          const disabled = state !== 'online' && state !== 'enabled'
+          const stateLabel = state === 'disabled' ? '已禁用' : state === 'not_loaded' ? '未装载' : state === 'offline' ? '离线' : '未就绪'
+          const reason = state === 'disabled' ? 'Harness 插件已禁用' : state === 'not_loaded' ? 'Harness 插件未装载' : state === 'offline' ? '依赖服务离线' : '状态未就绪'
+          const navClass = `nav-item ${active === item.id ? 'active' : ''} ${disabled ? 'disabled' : ''}`
+          return (
+            <button
+              key={item.id}
+              className={navClass}
+              onClick={() => !disabled && onSelect(item.id)}
+              title={disabled ? `${item.desc}（${reason}）` : item.desc}
+              disabled={disabled}
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d={icons[item.icon] || icons.home} />
+              </svg>
+              <span>{item.label}</span>
+              {disabled && <span className="nav-disabled-tag">{stateLabel}</span>}
+            </button>
+          )
+        })}
       </nav>
 
       <div className="sidebar-status">
         <div className="sidebar-status-title">
-          <span>插件运行状态</span>
-          <StatusPill status={status?.overallOnline > 0 ? 'online' : 'offline'} text={`${status?.overallOnline || 0}/${status?.pluginCount || 0}`} />
+          <span>Harness 插件状态</span>
+          <StatusPill
+            status={!harnessReady ? 'unknown' : harnessEnabled === harnessPlugins.length ? 'online' : 'offline'}
+            text={!harnessReady ? 'profile 未读取' : `${harnessEnabled}/${harnessPlugins.length || 3} 已启用`}
+          />
+        </div>
+        <div className="plugin-mini-list">
+          {harnessPlugins.map((p) => {
+            const state = harnessStateOf(p)
+            return (
+              <div className="plugin-mini" key={p.key}>
+                <i className={state === 'enabled' ? 'online' : state === 'disabled' || state === 'not_loaded' ? 'disabled' : 'unknown'} />
+                <span>{p.name}</span>
+                <span className="plugin-mini-state">{harnessLabel(state)}</span>
+              </div>
+            )
+          })}
+          {!harnessReady && <p className="muted-text">未读取到 Harness profile，不能把依赖服务在线当作插件在线。</p>}
+        </div>
+      </div>
+
+      <div className="sidebar-status">
+        <div className="sidebar-status-title">
+          <span>依赖服务健康</span>
+          <StatusPill
+            status={disabledCount > 0 ? 'unknown' : offlineCount > 0 ? 'offline' : status?.overallOnline > 0 ? 'online' : 'offline'}
+            text={disabledCount > 0
+              ? `${disabledCount} 个已关闭${offlineCount > 0 ? ` · ${offlineCount} 个离线` : ''}`
+              : `${status?.overallOnline || 0}/${status?.pluginCount || 0}`}
+          />
         </div>
         <div className="plugin-mini-list">
           {plugins.map((p) => (
             <div className="plugin-mini" key={p.key}>
-              <i className={p.reachable ? 'online' : 'offline'} />
+              <i className={stateOf(p)} />
               <span>{p.name}</span>
+              <span className="plugin-mini-state">{labelOf(p)}</span>
             </div>
           ))}
         </div>
       </div>
 
       <div className="sidebar-footer">
-        <p>自然语言多插件联动 · 注册中心属性签发 · 集成测试分析</p>
+        <p>Harness 插件启用状态决定工具与页面入口；A/B/8090 健康状态只表示依赖服务可达，不替代插件状态。</p>
       </div>
     </aside>
   )

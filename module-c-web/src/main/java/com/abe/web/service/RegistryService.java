@@ -8,16 +8,16 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 注册中心适配层。
- * 团队 README 未列出独立注册中心模块，因此默认 abe.registry.enabled=false。
- * 组员提供真实接口后，只需要修改 application.properties 和本类中的 HTTP 路径。
+ * 注册中心历史占位适配层。
+ * 当前注册中心页面由 B 模块 /api/ca 属性/审批接口提供；
+ * 本类仅保留 /api/registry 历史占位，默认关闭，避免请求不存在的 8083 服务。
  */
 @Service
 public class RegistryService {
 
     private final UpstreamService upstreamService;
 
-    @Value("${abe.registry.enabled:false}")
+    @Value("${abe.registry.legacy-enabled:false}")
     private boolean enabled;
     @Value("${plugin.registry.url:http://localhost:8083}")
     private String registryUrl;
@@ -39,7 +39,7 @@ public class RegistryService {
             result.put("enabled", false);
             result.put("userId", userId);
             result.put("source", "registry-center");
-            result.put("message", "注册中心模块尚未在团队 README 中提供；当前为标准预留点位，不阻塞 A/B/D 联调。");
+            result.put("message", "注册中心已由 B 模块 /api/ca 属性与审批接口提供，请使用 /api/ca/* 接口；当前历史占位接口未启用。");
             return result;
         }
         if (mockEnabled) {

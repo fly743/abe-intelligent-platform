@@ -14,7 +14,12 @@ async function request(path, options, protectedRoute = true) {
     const message = response.status >= 500 && !body?.message
       ? 'CA 服务暂不可用，请检查 B 模块是否已启动。'
       : body?.message || `请求失败（HTTP ${response.status}）`
-    throw Object.assign(new Error(message), { status: response.status })
+    throw Object.assign(new Error(message), {
+      status: response.status,
+      errorCode: body?.errorCode || body?.category || body?.errorType,
+      failureStage: body?.failureStage,
+      brief: body?.brief
+    })
   }
   if (body === null) throw new Error('CA 服务响应无效，请检查接口代理。')
   return body

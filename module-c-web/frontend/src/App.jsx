@@ -10,12 +10,13 @@ import SystemPage from './pages/SystemPage.jsx'
 import HistoryPage from './pages/HistoryPage.jsx'
 import AuthPage from './pages/AuthPage.jsx'
 import { loadChatForUser } from './store/chatStore.js'
+import { featureEnabled, harnessAvailable, harnessFeatureState } from './lib/status.js'
 
 const NAV_ITEMS = [
-  { id: 'home', icon: 'home', label: '联动工作台', title: '联动工作台', desc: '用自然语言描述需求，系统自动调度 A 问答、策略解析、B 代码生成与运行验证' },
-  { id: 'registry', icon: 'registry', label: '注册中心属性', title: '注册中心属性', desc: '查看已授权属性、提交属性申请；管理员可审批申请并管理用户授权' },
+  { id: 'home', icon: 'home', label: '联动工作台', title: '联动工作台', desc: '由 Harness 工作台插件链接进入，载入本次 runId 后可继续提问、确认执行和查看结果', feature: 'dispatch' },
+  { id: 'registry', icon: 'registry', label: '注册中心属性', title: '注册中心属性', desc: '查看已授权属性、提交属性申请；管理员可审批申请并管理用户授权', feature: 'registry' },
   { id: 'integration', icon: 'test', label: '集成测试分析', title: '集成测试分析', desc: '功能、性能、安全与典型场景用例的执行记录和测试报告' },
-  { id: 'system', icon: 'system', label: '系统状态监控', title: '系统状态监控', desc: '查看各插件在线状态、请求链路与服务接口' },
+  { id: 'system', icon: 'system', label: '系统状态监控', title: '系统状态监控', desc: '分别查看 Harness 插件启用状态、Java 依赖服务健康与请求链路' },
   { id: 'history', icon: 'history', label: '调用历史', title: '调用历史', desc: '回溯最近的调用记录与原始返回，便于排查问题和整理材料' }
 ]
 
@@ -73,6 +74,8 @@ export default function App() {
   }, [])
 
   const selectPage = (id) => {
+    const item = NAV_ITEMS.find((nav) => nav.id === id)
+    if (item?.feature && !featureEnabled(status, item.feature)) return
     setPage(id)
     const url = new URL(window.location.href)
     url.searchParams.set('page', id)
@@ -110,6 +113,8 @@ export default function App() {
   }
 
   const current = NAV_ITEMS.find((item) => item.id === page) || NAV_ITEMS[0]
+  const homeBlocked = current.id === 'home' && !!status && !featureEnabled(status, 'dispatch')
+  const harnessState = harnessAvailable(status) ? harnessFeatureState(status, 'workbench') : null
 
   return (
     <div className="app-shell">
@@ -128,7 +133,18 @@ export default function App() {
             <button type="button" className="ghost-btn" onClick={logout}>退出登录</button>
           </div>
 
-          {current.id === 'home' && <HomePage status={status} onNavigate={selectPage} />}
+          {current.id === 'home' && !homeBlocked && <HomePage status={status} onNavigate={selectPage} />}
+          {current.id === 'home' && homeBlocked && (
+            <div className="card">
+              <h3>联动工作台入口已关闭</h3>
+              <p className="muted-text">
+                {harnessState === 'disabled' || harnessState === 'not_loaded'
+                  ? 'DeepSeek Harness profile 中未启用 Web 展示插件（abe-workbench），因此工作台入口不可用。'
+                  : '当前无法确认 Harness 插件状态或依赖服务未就绪，工作台入口暂不可用。请前往「系统状态监控」查看详情。'}
+              </p>
+              <button type="button" className="primary-btn" onClick={() => selectPage('system')}>查看系统状态</button>
+            </div>
+          )}
           {current.id === 'registry' && <RegistryPage user={user} />}
           {current.id === 'integration' && <IntegrationPage status={status} onNavigate={selectPage} />}
           {current.id === 'system' && <SystemPage status={status} error={statusError} loading={loadingStatus} onRefresh={refreshStatus} />}

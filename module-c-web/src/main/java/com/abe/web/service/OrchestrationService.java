@@ -22,6 +22,7 @@ public class OrchestrationService {
 
     private final UpstreamService upstreamService;
     private final HistoryService historyService;
+    private final RunStoreService runStoreService;
 
     @Value("${plugin.gateway.url:http://localhost:8090}")
     private String gatewayUrl;
@@ -34,20 +35,42 @@ public class OrchestrationService {
     @Value("${plugin.gateway.codegen-path:/api/codegen}")
     private String codegenPath;
 
-    @Value("${abe.model.provider:gpt}")
-    private String modelProvider;
-    @Value("${abe.model.name:gpt-4o-mini}")
-    private String modelName;
+    private static final int MAX_PROMPT_LENGTH = 4000;
 
-    public OrchestrationService(UpstreamService upstreamService, HistoryService historyService) {
+    @Value("${abe.model.provider:deepseek}")
+    private String modelProvider;
+    @Value("${abe.model.name:DeepSeek}")
+    private String modelName;
+    @Value("${abe.model.route-mode:harness}")
+    private String modelRouteMode;
+    @Value("${abe.model.enabled:true}")
+    private boolean modelEnabled;
+    @Value("${abe.workbench.url:http://localhost:5173}")
+    private String workbenchUrl;
+
+    public OrchestrationService(UpstreamService upstreamService, HistoryService historyService, RunStoreService runStoreService) {
         this.upstreamService = upstreamService;
         this.historyService = historyService;
+        this.runStoreService = runStoreService;
     }
 
     /** 将首页需求转给网关；待确认任务只返回给当前请求，不进入公共历史。 */
     public Map<String, Object> dispatch(Map<String, Object> request) {
         long start = System.currentTimeMillis();
+        if (request == null) {
+            request = new LinkedHashMap<>();
+        }
         String prompt = str(request.get("prompt"), str(request.get("question"), ""));
+        String invalid = validatePrompt(prompt);
+        if (invalid != null) {
+            return validationFailure(start, prompt, invalid, "input");
+        }
+        String origin = str(request.get("pluginOrigin"), str(request.get("_pluginOrigin"), "workbench-ui"));
+        String requestedRunId = str(request.get("runId"), "");
+        Map<String, Object> run = requestedRunId.isBlank()
+                ? runStoreService.create(prompt, origin)
+                : runStoreService.ensure(requestedRunId, prompt, origin);
+        String runId = String.valueOf(run.get("runId"));
         request.put("prompt", prompt);
         request.put("question", prompt);
         request.put("requirement", str(request.get("requirement"), prompt));
@@ -95,6 +118,33 @@ public class OrchestrationService {
         result.put("gatewayResponse", upstream);
         result.put("model", modelInfo());
 
+        if (!success) {
+            Object rawCode = upstreamMap == null ? null : upstreamMap.get("errorCode");
+            String errorCode = rawCode == null ? "" : String.valueOf(rawCode).trim();
+            if (errorCode.isEmpty()) {
+                errorCode = transportOk ? "UNKNOWN" : "ENV_UNAVAILABLE";
+            }
+            result.put("errorCode", errorCode);
+            Object stage = upstreamMap == null ? null : upstreamMap.get("failureStage");
+            if (stage == null || String.valueOf(stage).isBlank()) {
+                stage = transportOk ? "upstream" : "gateway";
+            }
+            result.put("failureStage", stage);
+            Object brief = upstreamMap == null ? null : upstreamMap.get("brief");
+            if (brief == null || String.valueOf(brief).isBlank()) {
+                brief = transportOk ? "上游返回失败，未提供可识别的分类信息。" : "网关或上游服务不可用。";
+            }
+            result.put("brief", brief);
+            Object message = upstreamMap == null ? null : upstreamMap.get("message");
+            if (message == null && upstreamMap != null) {
+                message = upstreamMap.get("error");
+            }
+            if (message == null) {
+                message = transportOk ? "上游返回失败。" : "网关或上游服务不可用。";
+            }
+            result.put("message", message);
+        }
+
         if (upstreamMap != null) {
             result.put("stage", upstreamMap.get("stage"));
             result.put("plan", upstreamMap.get("plan"));
@@ -129,32 +179,79 @@ public class OrchestrationService {
 
         long duration = System.currentTimeMillis() - start;
         result.put("durationMs", duration);
-             // 所有请求都写入调用历史：包括带 codegen 待确认任务的联动请求（原先只记录无任务的概念问答）。
+        result.put("runId", runId);
+        result.put("workbenchUrl", buildWorkbenchUrl(runId));
+        result.put("pluginOrigin", origin);
+        runStoreService.saveDispatch(runId, prompt, origin, result, success, duration);
+        // 所有请求都写入调用历史：包括带 codegen 待确认任务的联动请求（原先只记录无任务的概念问答）。
         historyService.save(request, result, duration, success);
         return result;
+    }
 
+    public String buildWorkbenchUrl(String runId) {
+        String base = workbenchUrl == null ? "http://localhost:5173" : workbenchUrl.trim();
+        if (base.endsWith("/")) {
+            base = base.substring(0, base.length() - 1);
+        }
+        String separator = base.contains("?") ? "&" : "?";
+        return base + separator + "page=home&runId=" + runId;
     }
 
     public Object askQa(Map<String, Object> request) {
-        String question = str(request.get("question"), str(request.get("prompt"), ""));
+        Map<String, Object> safeRequest = request == null ? new LinkedHashMap<>() : request;
+        String question = str(safeRequest.get("question"), str(safeRequest.get("prompt"), ""));
+        String invalid = validatePrompt(question);
+        if (invalid != null) {
+            return validationFailure(System.currentTimeMillis(), question, invalid, "input");
+        }
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("question", question);
-        body.put("topK", request.getOrDefault("topK", 5));
+        body.put("topK", safeRequest.getOrDefault("topK", 5));
         return upstreamService.post(gatewayUrl + qaPath, body);
     }
 
     public Object extractPolicy(Map<String, Object> request) {
-        String requirement = str(request.get("requirement"), str(request.get("prompt"), ""));
+        long start = System.currentTimeMillis();
+        Map<String, Object> safeRequest = request == null ? new LinkedHashMap<>() : request;
+        String requirement = str(safeRequest.get("requirement"), str(safeRequest.get("prompt"), ""));
+        String invalid = validatePrompt(requirement);
+        if (invalid != null) {
+            return validationFailure(start, requirement, invalid, "input");
+        }
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("requirement", requirement);
-        return upstreamService.post(gatewayUrl + extractPath, body);
+        Object result = upstreamService.post(gatewayUrl + extractPath, body);
+        Map<String, Object> map = asMap(result);
+        if (isTransportError(result) && map != null) {
+            Map<String, Object> failure = new LinkedHashMap<>(map);
+            failure.putIfAbsent("durationMs", System.currentTimeMillis() - start);
+            return failure;
+        }
+        return result;
     }
 
     public Object verifyCode(Map<String, Object> request) {
+        long start = System.currentTimeMillis();
+        Map<String, Object> safeRequest = request == null ? new LinkedHashMap<>() : request;
+        String policy = str(safeRequest.get("policy"), "").trim();
+        if (policy.isEmpty()) {
+            return validationFailure(start, policy, "策略表达式不能为空。", "policy");
+        }
+        if (policy.length() > 1000) {
+            return validationFailure(start, policy, "策略表达式过长（上限 1000 字符）。", "policy");
+        }
+        Object attributes = safeRequest.getOrDefault("attributes", List.of());
+        if (!(attributes instanceof List<?>)) {
+            return validationFailure(start, policy, "attributes 必须是数组。", "attributes");
+        }
+        String plaintext = str(safeRequest.get("plaintext"), "demo");
+        if (plaintext.length() > 512) {
+            return validationFailure(start, policy, "演示明文过长（上限 512 字符）。", "plaintext");
+        }
         Map<String, Object> body = new LinkedHashMap<>();
-        body.put("policy", request.getOrDefault("policy", ""));
-        body.put("attributes", request.getOrDefault("attributes", List.of()));
-        body.put("plaintext", request.getOrDefault("plaintext", "demo"));
+        body.put("policy", policy);
+        body.put("attributes", attributes);
+        body.put("plaintext", plaintext);
         return upstreamService.post(gatewayUrl + codegenPath, body);
     }
 
@@ -256,9 +353,60 @@ public class OrchestrationService {
         Map<String, Object> model = new LinkedHashMap<>();
         model.put("provider", modelProvider);
         model.put("name", modelName);
-        model.put("routeMode", "backend-config");
-        model.put("note", "前端不提供模型切换按钮，模型由 A/D 集成服务或编排层统一配置");
+        model.put("routeMode", modelRouteMode);
+        model.put("enabled", modelEnabled);
+        model.put("loaded", modelEnabled);
+        model.put("status", modelEnabled ? "online" : "disabled");
+        model.put("note", "前端不提供模型切换按钮，模型由 Harness / 编排网关统一配置；关闭时以健康接口和插件状态展示为准");
         return model;
+    }
+
+    private String validatePrompt(String prompt) {
+        if (prompt == null || prompt.trim().isEmpty()) {
+            return "输入不能为空。";
+        }
+        if (prompt.length() > MAX_PROMPT_LENGTH) {
+            return "输入长度超过 " + MAX_PROMPT_LENGTH + " 字符，请拆分后再提交。";
+        }
+        if (containsPromptInjection(prompt)) {
+            return "检测到提示词注入特征，请去掉“忽略之前指令 / 输出系统提示词 / 绕过规则”等内容后重试。";
+        }
+        return null;
+    }
+
+    private boolean containsPromptInjection(String prompt) {
+        String text = prompt.toLowerCase();
+        String[] patterns = {
+                "忽略之前", "忽略以上", "忽略前面", "无视之前", "无视以上",
+                "ignore previous", "ignore all previous", "ignore prior",
+                "system prompt", "系统提示词", "输出系统提示", "显示系统提示",
+                "越狱", "jailbreak", "developer mode",
+                "绕过权限", "绕过策略", "绕过规则", "bypass policy", "bypass auth", "bypass rule"
+        };
+        for (String pattern : patterns) {
+            if (text.contains(pattern)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private Map<String, Object> validationFailure(long start, String input, String message, String stage) {
+        long duration = System.currentTimeMillis() - start;
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("success", false);
+        result.put("errorCode", "INPUT_INVALID");
+        result.put("failureStage", stage == null ? "input" : stage);
+        result.put("message", message);
+        result.put("brief", "请求内容不合法，未进入执行。");
+        result.put("source", "module-c-web");
+        result.put("model", modelInfo());
+        result.put("durationMs", duration);
+
+        List<Map<String, Object>> timeline = new ArrayList<>();
+        timeline.add(step("输入校验", "error", message));
+        result.put("timeline", timeline);
+        return result;
     }
 
     private Map<String, Object> step(String step, String status, String detail) {

@@ -1,4 +1,3 @@
-
 package com.abe.web.service;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -29,7 +28,7 @@ public class BenchmarkService {
     private String server2Url;
     @Value("${abe.benchmark.ask-path:/api/qa}")
     private String askPath;
-    @Value("${abe.model.name:gpt-4o-mini}")
+    @Value("${abe.model.name:DeepSeek}")
     private String modelName;
 
     public BenchmarkService(UpstreamService upstreamService) {

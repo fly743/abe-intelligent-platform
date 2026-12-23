@@ -1,4 +1,3 @@
-
 const BASE_URL = import.meta.env.VITE_API_BASE || '/api'
 
 async function request(path, options = {}) {
@@ -41,7 +40,20 @@ export const abeApi = {
   extractPolicy: (body) => request('/qa/extract-policy', { method: 'POST', body: JSON.stringify(body) }),
   getHistory: () => request('/history'),
   clearHistory: () => request('/history', { method: 'DELETE' }),
-  getIntegrationCases: () => request('/integration/cases')
+  getIntegrationCases: () => request('/integration/cases'),
+  getRuns: () => request('/runs'),
+  appendRunEvent: (runId, event) => request(`/runs/${encodeURIComponent(runId)}/events`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(event)
+  }),
+  getRun: async (runId) => {
+    const body = await request(`/runs/${encodeURIComponent(runId)}`)
+    if (body?.code && body.code !== 200) {
+      throw new Error(body.msg || body.message || '运行记录不存在')
+    }
+    return body
+  }
 }
 
 /** 从任意结构的返回里递归找一段文本，兼容网关不同版本的字段命名。 */

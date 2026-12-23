@@ -444,3 +444,43 @@ td code { color: var(--blue); background: var(--blue-soft); padding: 2px 6px; bo
   .auth-visual { display: none; }
   .policy-row, .task-card-row { grid-template-columns: 1fr; gap: 3px; }
 }
+
+/* 插件关闭 / 离线 / 在线状态联动 */
+.nav-item.disabled { opacity: .58; color: #93a2c4; }
+.nav-item.disabled:hover { background: transparent; transform: none; }
+.nav-disabled-tag { margin-left: auto; padding: 2px 7px; border-radius: 999px; background: rgba(255,255,255,.12); color: #c8d4ee; font-size: 10.5px; }
+.plugin-mini-state { margin-left: auto; color: #9fb0d4; }
+.plugin-mini i.disabled { background: #9fb0c9; box-shadow: 0 0 0 4px rgba(159,176,201,.14); }
+.plugin-card.disabled { border-left: 4px solid #9fb0c9; background: #f7f9fc; }
+.plugin-card.offline { border-left: 4px solid var(--red); }
+.plugin-card.online { border-left: 4px solid var(--green); }
+.error-category-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid #f1c5c5; border-radius: 12px; background: var(--red-soft); color: var(--red); }
+.error-category-row span { font-size: 12.5px; }
+.performance-target-line { margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: #f7f9fd; border: 1px solid var(--border); }
+
+/* 策略树 */
+.policy-tree-box { margin-top: 12px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 14px; background: #fbfcff; overflow-x: auto; }
+.policy-tree-title { font-size: 12px; font-weight: 700; color: #6b7b9c; margin-bottom: 10px; }
+.policy-tree { min-width: max-content; }
+.policy-branch { display: inline-flex; align-items: center; gap: 10px; padding: 5px 0; }
+.policy-op { display: inline-grid; place-items: center; min-width: 44px; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 800; letter-spacing: .4px; color: #fff; background: #4e6fd1; }
+.policy-branch.and > .policy-op { background: #2e8b78; }
+.policy-branch.or > .policy-op { background: #b06a2e; }
+.policy-children { display: inline-flex; align-items: center; gap: 12px; padding-left: 12px; border-left: 2px dashed #c8d4ef; }
+.policy-node.attr { display: inline-block; padding: 5px 10px; border-radius: 10px; border: 1px solid #c9d7f7; background: #eef3ff; color: #29427e; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; font-weight: 700; }
+
+/* 沙箱阶段与错误分类 */
+.stage-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.stage-card { padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border); background: #f8faff; display: grid; gap: 5px; }
+.stage-card span { font-size: 11.5px; color: #7a89a8; }
+.stage-card strong { font-size: 12.5px; word-break: break-word; }
+.stage-card.done { border-color: #b9dfcf; background: #f1fbf7; }
+.stage-card.done strong { color: #1f7a5c; }
+.stage-card.failed { border-color: #f1c5c5; background: var(--red-soft); }
+.stage-card.failed strong { color: var(--red); }
+.stage-card.pending strong { color: #7a89a8; }
+.error-category-row code { margin-left: auto; padding: 2px 7px; border-radius: 7px; background: rgba(255,255,255,.65); font-size: 11px; }
+.requirement-table td { vertical-align: top; }
+@media (max-width: 900px) {
+  .stage-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

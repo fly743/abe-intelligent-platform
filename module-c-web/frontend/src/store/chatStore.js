@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { redactSensitive } from '../lib/status.js'
 
 /**
  * 工作台会话的全局存储。
@@ -40,7 +41,8 @@ export function useChatState() {
 
 export function setChatState(updater) {
   const next = typeof updater === 'function' ? updater(state) : { ...state, ...updater }
-  state = next
+  // 写入全局状态与 localStorage 前再次脱敏，避免已有缓存或上游返回把明文/密钥留在浏览器。
+  state = next.latest ? { ...next, latest: redactSensitive(next.latest) } : next
   emit()
   persist()
 }
@@ -61,7 +63,7 @@ export function loadChatForUser(username) {
       const parsed = JSON.parse(raw)
       restored = {
         messages: Array.isArray(parsed.messages) ? parsed.messages : [],
-        latest: parsed.latest ?? null,
+        latest: parsed.latest ? redactSensitive(parsed.latest) : null,
         pendingRequirement: parsed.pendingRequirement || ''
       }
     }
@@ -70,6 +72,8 @@ export function loadChatForUser(username) {
   }
   state = restored
   emit()
+  // 若旧缓存包含明文/密钥，读取时脱敏后立即回写，避免继续留在 localStorage。
+  persist()
 }
 
 export function clearChatForUser() {
