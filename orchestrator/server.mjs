@@ -92,17 +92,48 @@ async function health() {
   return { gateway: 'UP', rag, codegen }
 }
 
+/** 代码生成/执行类意图：含有生成或运行验证代码的动作描述。 */
+const CODEGEN_INTENT_RE = /(生成|编写|写出|写一段|写个|产出|制作|实现).{0,24}(代码|示例|程序|demo)|(运行|执行|编译).{0,12}(验证|代码|示例|程序|加密|解密)|(加密|解密)(代码|示例|程序)|(帮我|请|如何|怎么)?(加密|解密)(一下|以下|这段|这份|此)/
+/** 知识问答类意图：问概念、对比、原理、流程、适用边界等。 */
+const KNOWLEDGE_INTENT_RE = /(什么是|是什么|什么意思|区别|不同|对比|比较|原理|为什么|为何|如何理解|如何工作|怎么实现|如何实现|适用|边界|常见问题|FAQ|解释|介绍|概念|机制|分类|有哪些|有什么|流程|步骤|演示|定义|基础|特点|优缺点|优点|缺点|场景|能否|是否|吗|[？?])/
+
+function isKnowledgeIntent(requirement) {
+  return KNOWLEDGE_INTENT_RE.test(requirement)
+}
+
+function isCodegenIntent(requirement) {
+  return CODEGEN_INTENT_RE.test(requirement)
+}
+
+function isPureKnowledgeIntent(requirement) {
+  return isKnowledgeIntent(requirement) && !isCodegenIntent(requirement)
+}
+
 /**
- * 一次完整联动：
- *   需求 → 解析策略 → 并行（问答 + 生成验证）
+ * 一次完整联动（入口意图分流）：
+ *   纯知识问答 → 直接问 A（RAG），不走策略抽取、不追问属性、不建 CA 任务
+ *   纯代码生成/执行 → 解析策略后只创建 CA 待确认任务，不调通用问答
+ *   混合请求 → 并行问答 + 创建任务
+ *   代码生成但缺策略 → clarify 追问策略与明文
  *
  * stage 取值：
  *   clarify  信息不足，返回追问问题
- *   done     全部完成（qa / codegen 各自可能失败，见各自 error 字段）
+ *   done     完成（qa / codegen 各自可能失败，见各自 error 字段）
  *   error    解析阶段就失败
  */
 async function orchestrate(requirement) {
   const startedAt = Date.now()
+
+  // 1) 纯知识问答：直接走 A，不触发策略抽取与追问
+  if (isPureKnowledgeIntent(requirement)) {
+    const qa = await ask(requirement, 5).catch((e) => ({ error: String(e?.message ?? e) }))
+    return {
+      stage: 'done',
+      qa,
+      totalMs: Date.now() - startedAt,
+    }
+  }
+
   let plan
   try {
     plan = await extractPolicy(requirement)
@@ -123,7 +154,23 @@ async function orchestrate(requirement) {
     }
   }
 
-  // 问答既带用户原话，也带已解析的策略，避免答非所问
+  // 2) 非知识问答（纯代码生成/执行，或仅给出策略）：只创建 CA 待确认任务，不把执行指令交给 RAG
+  if (!isKnowledgeIntent(requirement)) {
+    const [codegenResult] = await Promise.allSettled([
+      createCaTask({ ...plan, requirement }),
+    ])
+    return {
+      stage: 'done',
+      plan: { ...plan, attributes: [] },
+      qa: null,
+      codegen: codegenResult.status === 'fulfilled'
+        ? codegenResult.value
+        : { error: String(codegenResult.reason?.message ?? codegenResult.reason) },
+      totalMs: Date.now() - startedAt,
+    }
+  }
+
+  // 3) 混合请求：既问知识又要生成/执行，并行问答 + 创建任务
   const context = `\n\n（系统已解析出访问策略：${plan.policy}）`
   const [qaResult, codegenResult] = await Promise.allSettled([
     ask(`${requirement}${context}`, 5),

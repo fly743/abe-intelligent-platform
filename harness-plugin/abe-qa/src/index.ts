@@ -137,7 +137,7 @@ export function apply(ctx: Context): void {
     defineTool({
       name: 'abe_qa',
       description:
-        '基于 ABE（属性基加密）知识库回答问题，答案附带可核查的引用来源；知识库未覆盖的问题会明确拒答。回答 ABE 相关概念、方案对比、实现细节时优先使用本工具。',
+        '基于 ABE（属性基加密）知识库回答概念、方案对比、实现原理与常见问题，答案附带可核查的引用来源；知识库未覆盖的问题会明确拒答。只用于知识问答：不要用本工具判断系统运行时状态（接口是否启用、Docker 是否可用、当前账号是否已授权、任务能否执行）；生成/运行/验证代码类请求应交给 abe_codegen_verify 与 abe_workbench。',
       parameters: {
         question: {
           type: 'string',

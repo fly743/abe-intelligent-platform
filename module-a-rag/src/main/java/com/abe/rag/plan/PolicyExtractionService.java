@@ -43,7 +43,7 @@ public class PolicyExtractionService {
               "plaintext": "demo",
               "needsClarification": false,
               "questions": [],
-              "explanation": "一句话说明为什么这样解析"
+              "explanation": "用 1~2 句中文说明策略含义及它与代码生成任务的衔接"
             }
 
             规则：
@@ -56,7 +56,11 @@ public class PolicyExtractionService {
                其他概念请自行转成语义清晰的英文小写标识符；
             5. plaintext 使用简短、无敏感信息的演示文本，未说明时用 "demo"；
             6. 如果需求无法确定策略或属性（例如只说"帮我加密"），把 needsClarification 设为 true，
-               policy 设为空字符串，questions 中给出 1-3 个具体追问问题。
+               policy 设为空字符串，questions 中给出 1-3 个具体追问问题；
+            7. explanation 必须同时说清两点：①策略本身的含义（需要同时/任一具备哪些属性才能解密）；
+               ②与代码生成任务的衔接：该策略会作为 B 模块 CA 待确认任务的访问策略，执行时由 CA 从数据库
+               查询当前账号已授予的属性（不采用自然语言中声明的属性），演示明文用无敏感信息的文本。
+               不得声称当前账号已获授权、任务已创建或一定能执行，也不要提及旧接口 /internal/codegen/verify。
             """;
 
     private static final String RETRY_SUFFIX = """

@@ -1,8 +1,10 @@
 ---
 title: ABE 工程实现索引：库、参数与混合加密
 type: engineering
-source: 本项目 B 模块代码（module-b-codegen, commit c581dd2）与选型记录
+source: 本项目 B 模块代码与 docs/CA可信演示接入说明.md（2026-12 更新）
 ---
+
+> 说明：本文描述当前仓库的实现原理与接口流程，属静态实现说明，不代表当前服务的实时部署或运行状态；实际结果以任务/接口返回为准。
 
 ## 实现选型：BSW 与 jPBC
 
@@ -78,16 +80,26 @@ magic 0x41424542 | version 1 | type | systemId(32B) | length(4B) | payload
 
 ## 本项目调用与代码生成
 
-B 模块对外只有一个内部接口：
+### 正式调用链路（CA 可信任务）
 
-```text
-POST /internal/codegen/verify
-{ "policy": "A AND B", "attributes": ["A","B"], "plaintext": "..." }
-```
+当前正式流程以 CA 可信任务为准，而不是早期的无状态验证接口：
 
-`AbeCodegenService.generateAndVerify(policy, attributes, plaintext)` 返回两部分：`generated` 是生成的 `AbeExample.java` 与运行说明，`execution` 是 Docker 受限执行的结果（编译、运行、清理、错误说明）。生成的示例是固定模板：从标准输入读明文（≤1 MiB），初始化系统、生成用户密钥、加密再解密回读校验，不输出明文或密钥。退出码 0 成功、2 输入过大、3 属性不满足策略。
+1. 用户在 DeepSeek Harness 或 C 工作台用自然语言描述访问需求（例如“生成 student AND xidian 的加密代码并运行验证”）；
+2. 需求解析接口 `POST /internal/rag/extract-policy` 提取访问策略与演示明文，只校验策略语法，不授予任何属性，也不推测当前用户身份；
+3. `POST /internal/ca/tasks` 创建待确认任务，参数只含 `requirement`、`policy`、`plaintext`，不接受 `userId`、`role`、`attributes`；任务 30 分钟有效、最多 1000 条、服务重启清空；
+4. 用户登录工作台后确认自己创建的任务，调用 `POST /api/ca/tasks/{id}/execute`。首次确认后任务绑定当前账号，其他账号不能读取或执行；重复执行返回缓存结果；
+5. CA 从数据库读取当前账号已被授予的真实属性，使用持久化的 CA 主密钥签发用户私钥，按策略完成 BSW + AES-GCM 加解密。`ADMIN` 角色不等于任何 ABE 属性，管理员也必须被授予满足策略的属性才能解密；没有属性时签发会被拒绝；
+6. 生成的固定模板 `AbeExample.java` 不再自行 Setup/KeyGen，而是通过运行时管道获得 CA 公钥、当前用户私钥和非敏感演示明文，在 Docker 受限容器（禁网、只读根文件系统、非 root、CPU/内存/进程数限制）中独立编译、加密和解密；主密钥不进入沙箱，沙箱与后端使用各自随机数，不要求密文逐字节一致；
+7. 工作台分别展示生成结果与 Docker 的编译、运行、清理结果；后端成功不代表生成源码运行成功，Docker 不可用时保留真实异常状态、不回退宿主机执行。
 
-两点限制必须记住：生成成功只代表源码产出，不代表已编译运行；Docker 执行器只跑固定模板，不支持任意不可信源码，且创建超时清理仍有竞态。
+策略语法与属性映射沿用前文：支持属性、`AND`、`OR` 和括号，优先级为括号 > `AND` > `OR`；策略长度上限 4096 字符、嵌套括号最多 32 层、属性叶子最多 64 个；转换为 BSW 表达式时 `AND` 输出 `2of2`、`OR` 输出 `1of2`、叶子输出编码后的属性。
+
+生成的示例是固定模板（从标准输入读明文，≤1MiB），不由大模型编写密码底层原语；退出码 0 成功、2 输入过大、3 属性不满足策略。
+
+### 旧接口与保留限制
+
+- `POST /internal/codegen/verify`（`AbeCodegenService.generateAndVerify(policy, attributes, plaintext)`）是早期开发接口，默认不注册，仅在显式设置 `abe.codegen.developer-mode=true` 时启用旧模拟验证，正式演示不启用；
+- 生成成功只代表源码产出，不代表已编译运行；Docker 执行器只跑固定模板，不支持任意不可信源码，且创建超时清理仍有竞态；项目整体定位为功能原型，尚未完成安全审计。
 
 ## 与论文算法的对应关系
 
