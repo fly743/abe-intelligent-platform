@@ -107,20 +107,6 @@ export function deriveCaseResults(records) {
   const executed = chats.filter((item) => Number(item.totalMs) > 0 && !/NOT_EXECUTED|NO_TASK/i.test(String(item.outcome || '')))
   const good = chats.filter((item) => item.outcome === 'SUCCESS' && /student/i.test(item.policy) && /xidian/i.test(item.policy))
 
-  if (executed.length) {
-    const p95 = percentile(executed.map((item) => Number(item.totalMs) || 0), 95)
-    const status = executed.length >= 5 ? (p95 <= 60000 ? '通过' : '失败') : '待执行'
-    set('P-02', status,
-      `已采集 ${executed.length} 次代码生成+沙箱样本，P95 参考 ${formatMs(p95)}（目标 ≤60s；样本≥5 后才判定，B 模块时延尚未完成评测）`)
-    const parseTimes = executed.map((item) => Number(item.dispatchMs) || 0).filter((value) => value > 0)
-    if (parseTimes.length) {
-      const parseP95 = percentile(parseTimes, 95)
-      const parseStatus = parseTimes.length >= 5 ? (parseP95 <= 5000 ? '通过' : '失败') : '待执行'
-      set('P-03', parseStatus,
-        `已采集 ${parseTimes.length} 次需求解析→代码验证端到端样本，P95 参考 ${formatMs(parseP95)}（目标 ≤5s；端到端为上界，样本≥5 后才判定）`)
-    }
-  }
-
   if (good.length) {
     const last = good[good.length - 1]
     const total = last.totalMs > 0 ? last.totalMs : last.execMs

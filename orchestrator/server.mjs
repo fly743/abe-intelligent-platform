@@ -64,6 +64,15 @@ async function ask(question, topK = 5) {
   return fetchJson(url, { method: 'POST' })
 }
 
+/** B 模块 Java 策略语法解析（纯表达式解析，不调用自然语言模型）。 */
+async function parsePolicySyntax(policy) {
+  return fetchJson(`${CODEGEN}/internal/policy/parse`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ policy }),
+  })
+}
+
 /** 只创建待确认任务；自然语言中的属性不能成为用户授权。 */
 async function createCaTask(plan) {
   const task = await fetchJson(`${CODEGEN}/internal/ca/tasks`, {
@@ -203,6 +212,11 @@ const routes = {
     return { status: 200, body: await ask(body.question, body.topK ?? 5) }
   },
 
+  'POST /api/policy/parse': async (body) => {
+    if (!body.policy) return { status: 400, body: { error: 'policy 不能为空' } }
+    return { status: 200, body: await parsePolicySyntax(body.policy) }
+  },
+
   'POST /api/codegen': async (body) => {
     if (!body.policy) return { status: 400, body: { error: 'policy 不能为空' } }
     return { status: 200, body: await createCaTask({ policy: body.policy, plaintext: body.plaintext ?? 'demo' }) }
@@ -242,5 +256,5 @@ server.listen(PORT, '127.0.0.1', () => {
   console.log(`ABE orchestrator listening on http://127.0.0.1:${PORT}`)
   console.log(`  RAG     -> ${RAG}`)
   console.log(`  codegen -> ${CODEGEN}`)
-  console.log(`  接口：GET /api/health | POST /api/extract | /api/qa | /api/codegen | /api/orchestrate`)
+  console.log(`  接口：GET /api/health | POST /api/extract | /api/policy/parse | /api/qa | /api/codegen | /api/orchestrate`)
 })

@@ -34,6 +34,8 @@ public class OrchestrationService {
     private String extractPath;
     @Value("${plugin.gateway.codegen-path:/api/codegen}")
     private String codegenPath;
+    @Value("${plugin.gateway.parse-policy-path:/api/policy/parse}")
+    private String parsePolicyPath;
 
     private static final int MAX_PROMPT_LENGTH = 4000;
 
@@ -228,6 +230,17 @@ public class OrchestrationService {
             return failure;
         }
         return result;
+    }
+
+    public Object parsePolicy(Map<String, Object> request) {
+        Map<String, Object> safeRequest = request == null ? new LinkedHashMap<>() : request;
+        String policy = str(safeRequest.get("policy"), "").trim();
+        if (policy.isEmpty() || policy.length() > 4096) {
+            return validationFailure(System.currentTimeMillis(), policy, "策略为空或长度超过 4096。", "policy");
+        }
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("policy", policy);
+        return upstreamService.post(gatewayUrl + parsePolicyPath, body);
     }
 
     public Object verifyCode(Map<String, Object> request) {

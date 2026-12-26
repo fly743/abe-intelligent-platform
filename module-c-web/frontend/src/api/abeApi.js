@@ -1,4 +1,9 @@
 const BASE_URL = import.meta.env.VITE_API_BASE || '/api'
+let currentUsername = ''
+
+export function setCurrentUsername(username) {
+  currentUsername = username || ''
+}
 
 async function request(path, options = {}) {
   const controller = new AbortController()
@@ -35,9 +40,10 @@ async function request(path, options = {}) {
 
 export const abeApi = {
   getStatus: () => request('/system/status'),
-  dispatch: (body) => request('/chat/dispatch', { method: 'POST', body: JSON.stringify(body) }),
+  dispatch: (body = {}) => request('/chat/dispatch', { method: 'POST', body: JSON.stringify({ ...body, userId: body.userId || currentUsername || undefined }) }),
   askQa: (body) => request('/qa/ask', { method: 'POST', body: JSON.stringify(body) }),
   extractPolicy: (body) => request('/qa/extract-policy', { method: 'POST', body: JSON.stringify(body) }),
+  parsePolicy: (body) => request('/policy/parse', { method: 'POST', body: JSON.stringify(body) }),
   getHistory: () => request('/history'),
   clearHistory: () => request('/history', { method: 'DELETE' }),
   getIntegrationCases: () => request('/integration/cases'),

@@ -2,6 +2,26 @@ import { useEffect, useState } from 'react'
 import { abeApi } from '../api/abeApi.js'
 import { Card, Badge, JsonBlock, EmptyState, ResultBanner, Loading } from '../components/ui.jsx'
 
+function pluginLabel(item) {
+  const response = item?.response && typeof item.response === 'object' ? item.response : {}
+  const gateway = response.gatewayResponse && typeof response.gatewayResponse === 'object' ? response.gatewayResponse : {}
+  const qa = response.qa ?? gateway.qa
+  const codegen = response.codegen ?? gateway.codegen
+  const plan = response.plan ?? gateway.plan
+  const labels = []
+  if (plan != null && codegen != null) labels.push('A 策略抽取')
+  if (codegen != null) labels.push('ABE 代码生成与验证插件（B）')
+  if (qa != null || response.routingFallback) labels.push('ABE 知识问答插件（A）')
+  if (!labels.length && plan != null) labels.push('A 策略抽取（未创建代码任务）')
+  if (!labels.length && item.plugin && item.plugin !== 'auto') return `指定路由：${item.plugin}`
+  if (!labels.length) {
+    return response.stage === 'error' || response.success === false
+      ? '网关编排失败（未获取到 A/B 结果）'
+      : 'C 编排入口（未识别到具体插件返回）'
+  }
+  return [...new Set(labels)].join(' + ')
+}
+
 export default function HistoryPage() {
   const [items, setItems] = useState([])
   const [selected, setSelected] = useState(null)
@@ -65,7 +85,7 @@ export default function HistoryPage() {
                     <strong>{item.prompt ? item.prompt.slice(0, 26) : '（无输入）'}</strong>
                     <Badge tone={item.success ? 'green' : 'red'}>{item.success ? '成功' : '失败'}</Badge>
                   </div>
-                  <p>{item.time} · {item.durationMs ?? '—'} ms · {item.plugin || 'auto'}</p>
+                  <p>{item.time} · {item.durationMs ?? '—'} ms · {pluginLabel(item)}</p>
                 </button>
               ))}
             </div>
@@ -75,8 +95,8 @@ export default function HistoryPage() {
                   <div className="policy-card">
                     <div className="policy-row"><span>请求内容</span><p>{selected.prompt || '—'}</p></div>
                     <div className="policy-row"><span>时间 / 耗时</span><p>{selected.time || '—'} · {selected.durationMs ?? '—'} ms</p></div>
-                    <div className="policy-row"><span>调用插件</span><p>{selected.plugin || 'auto'}</p></div>
-                    <div className="policy-row"><span>调用用户</span><p>{selected.userId || '匿名'}</p></div>
+                    <div className="policy-row"><span>调用插件</span><p>{pluginLabel(selected)}</p></div>
+                    <div className="policy-row"><span>调用用户</span><p>{selected.userId || '旧记录未保存用户'}</p></div>
                   </div>
                   <JsonBlock data={selected} title="完整记录 JSON" />
                 </>

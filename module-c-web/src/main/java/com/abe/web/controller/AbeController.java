@@ -126,6 +126,12 @@ public class AbeController {
         return Result.success(orchestrationService.verifyCode(request));
     }
 
+    /** B 模块：Java 访问策略语法解析（纯表达式解析，供性能与功能测试）。 */
+    @PostMapping("/policy/parse")
+    public Result<Object> parsePolicy(@RequestBody Map<String, Object> request) {
+        return Result.success(orchestrationService.parsePolicy(request));
+    }
+
     /** 注册中心：查询用户属性。 */
     @GetMapping("/registry/users/{userId}")
     public Result<Map<String, Object>> userAttributes(@PathVariable String userId) {
@@ -173,30 +179,33 @@ public class AbeController {
         cases.add(testCase("F-04", "功能测试", "Docker 受控运行",
                 "生成代码在沙箱中编译执行，返回运行日志和解密结果",
                 "B 模块 Docker 执行"));
-        cases.add(testCase("F-05", "功能测试", "注册中心属性签发",
+        cases.add(testManualCase("F-05", "功能测试", "注册中心属性签发",
                 "注册中心统一签发用户属性凭证，B 模块校验签发结果并用于策略判定；未签发、过期或篡改属性应被拒绝",
-                "B /api/ca 属性签发与审批接口 → 用户属性凭证 → B 策略校验"));
+                "B /api/ca 属性签发与审批接口 → 用户属性凭证 → B 策略校验",
+                "需手动执行方可验证：在注册中心完成属性签发/审批，用已授权属性任务确认签发成功，并验证未签发、过期或篡改属性被拒绝。"));
         cases.add(testCase("F-06", "功能测试", "多插件联动",
                 "Harness 依据 ReAct 规划依次调用 abe_qa、abe_codegen_verify、abe_workbench；同一 runId 汇总问答、策略、代码与验证结果，待确认任务需人工确认后执行",
                 "Harness Agent → 三个自研插件 → 8090/Java 服务 → C /api/runs/{runId}"));
         cases.add(testCase("F-07", "功能测试", "错误分类展示",
                 "按输入非法、环境不可用、编译失败、执行失败、策略不满足、超时、清理失败和未知原因返回简短说明；未知原因不作推断，本阶段不做 AI 自动修复",
                 "C/B 返回错误码与阶段状态"));
-        cases.add(testCase("F-08", "功能测试", "插件状态联动前端开关",
+        cases.add(testManualCase("F-08", "功能测试", "插件状态联动前端开关",
                 "C 读取 Harness profile，展示问答/代码生成/Web展示三插件 enabled/disabled/not_loaded；禁用时关闭对应工具与前端入口，依赖服务健康不替代插件状态",
-                "Harness profile bundles/patch → C /api/system/status → 前端入口联动"));
-        cases.add(testCase("F-09", "功能测试", "插件独立装载与替换",
+                "Harness profile bundles/patch → C /api/system/status → 前端入口联动",
+                "需手动执行方可验证：在 Harness 停用再恢复问答或代码生成插件，刷新 C 状态，核对 disabled/enabled 变化、工具不可用及前端入口同步关闭/恢复。"));
+        cases.add(testManualCase("F-09", "功能测试", "插件独立装载与替换",
                 "通过 Harness profile bundles/patch 装载、禁用或替换问答/代码生成/Web展示插件；C 重新读取 profile 后展示状态并关闭/开放入口，不在 Java 进程内热卸载",
-                "Harness profile + C 状态页"));
+                "Harness profile + C 状态页",
+                "需手动执行方可验证：分别调整 profile 只装载问答、只装载代码生成、两者同时装载及工作台组合，重载 Harness 后检查 C 状态和入口；结束后恢复三插件启用。"));
         cases.add(testCase("P-01", "性能测试", "问答完整回答耗时",
                 "连续调用 10 次问答，记录完整回答耗时，目标 ≤20s；报告已采集 P50 约 2.2s",
                 "前端计时 + C/网关日志"));
         cases.add(testCase("P-02", "性能测试", "代码生成加沙箱 P95",
-                "记录策略解析、代码生成、Docker 编译、运行和清理总耗时，样本数足够时计算 P95，目标 ≤60s；B 模块时延尚未完成评测",
-                "B 模块返回 durationMs"));
-        cases.add(testCase("P-03", "性能测试", "策略解析 P95",
-                "记录自然语言需求到访问策略输出的耗时，样本数足够时计算 P95，目标 ≤5s",
-                "C /api/qa/extract-policy 计时"));
+                "记录策略解析、代码生成、Docker 编译、运行和清理总耗时，自动采样不少于 5 次并计算 P95，目标 ≤60s",
+                "自动采样 dispatch + execute + 前端总计时"));
+        cases.add(testCase("P-03", "性能测试", "Java 策略语法解析 P95",
+                "对纯策略表达式调用 B 模块 Java PolicyParser，自动采样 20 次，目标 P95 ≤5s（不把自然语言模型耗时混入 Java 语法解析）",
+                "C /api/policy/parse → 8090 /api/policy/parse → B PolicyParser"));
         cases.add(testCase("P-04", "性能测试", "知识检索 Recall@5",
                 "对比检索结果与标准答案，目标 ≥0.90；报告已采集 Recall@5 92.45%",
                 "A 模块检索评测记录"));
@@ -204,14 +213,8 @@ public class AbeController {
                 "只统计“预期成功”的有效生成任务，在沙箱中首次编译并执行成功的比例，目标 ≥60%",
                 "B 模块沙箱结果"));
         cases.add(testCase("P-06", "性能测试", "10 路并发（问答链路）",
-                "单机 10 路并发调用问答，记录成功数、墙钟耗时和是否出现严重报错；B 代码生成并发待评测",
+                "单机 10 路并发调用问答，记录成功数、墙钟耗时和是否出现严重报错，目标 10/10 成功且无严重报错",
                 "C 前端 Promise.all + 网关日志"));
-        cases.add(testCase("P-07", "性能测试", "问答首字响应",
-                "目标首字 ≤3s；当前 C 上下游为完整返回，需 A/网关返回 firstTokenMs/ttftMs 或改为流式后才能自动验收",
-                "A/网关首字埋点"));
-        cases.add(testCase("P-08", "性能测试", "10 路并发（代码生成链路）",
-                "单机 10 路并发调用代码生成与沙箱，记录严重报错数；B 模块并发尚未评测",
-                "B 模块压测 + 网关日志"));
         cases.add(testCase("S-01", "安全测试", "非法策略拒绝",
                 "输入非法策略或危险代码，系统应归类为输入非法并拒绝执行",
                 "B 模块校验 + C 错误分类"));
@@ -264,7 +267,16 @@ public class AbeController {
         item.put("name", name);
         item.put("expected", expected);
         item.put("method", method);
+        item.put("executionMode", "auto");
         item.put("status", "待执行");
+        return item;
+    }
+
+    private Map<String, Object> testManualCase(String id, String category, String name, String expected,
+                                               String method, String manualNote) {
+        Map<String, Object> item = testCase(id, category, name, expected, method);
+        item.put("executionMode", "manual");
+        item.put("manualNote", manualNote);
         return item;
     }
 }

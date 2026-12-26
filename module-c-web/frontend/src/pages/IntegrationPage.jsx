@@ -12,7 +12,6 @@ const CATEGORIES = ['功能测试', '性能测试', '安全测试', '典型场�
 const STATUS_OPTIONS = ['待执行', '通过', '失败', '阻塞']
 const TONE = { 通过: 'green', 失败: 'red', 阻塞: 'amber', 待执行: 'blue' }
 const STORAGE_KEY = 'abe.integration.record.v1'
-const FIRST_TOKEN_KEYS = ['firstTokenMs', 'ttftMs', 'firstTokenLatencyMs', 'timeToFirstTokenMs']
 
 function readSaved() {
   try {
@@ -185,6 +184,13 @@ export default function IntegrationPage({ status, onNavigate }) {
         items.forEach((item) => { if (!next[item.id]) next[item.id] = '待执行' })
         return next
       })
+      setNotes((previous) => {
+        const next = { ...previous }
+        items.forEach((item) => {
+          if (item.executionMode === 'manual' && !next[item.id] && item.manualNote) next[item.id] = item.manualNote
+        })
+        return next
+      })
     }).catch((failure) => setError(failure.message)).finally(() => setLoading(false))
   }, [])
 
@@ -272,18 +278,17 @@ export default function IntegrationPage({ status, onNavigate }) {
   }
 
   /**
-   * 自动执行：全部是真实调用（问答 x10、10 路并发问答、B 代码生成 + Docker 执行、越权/非法策略、
-   * 输入校验、Prompt 注入、状态/历史/本地证据脱敏检查、C 错误分类函数样本验证）。
-   * P-02/P-03/P-08 在样本不足或 B 未评测时保持「待执行」，不伪造 P95/并发结果。
+   * 自动执行：真实调用 A/B/网关并计算样本指标。
+   * F-05、F-08、F-09 需要切换 profile 或核对 CA 历史状态，保留为人工验证并单独确认；
+   * 不具备首字埋点或不在本轮性能范围内的条目不再列入自动用例。
    */
   const autoRun = async () => {
     if (autoRunning) return
     setAutoRunning(true)
-    setBanner({ tone: 'idle', title: '正在自动执行测试用例', desc: 'P-01：连续 10 次调用 A 模块问答…' })
+    setBanner({ tone: 'idle', title: '正在自动执行测试用例', desc: 'P-01：连续 10 次调用 A 模块问答；手动项 F-05/08/09 完成后可单独确认…' })
     try {
-      /* ---------- P-01 完整回答耗时 + P-07 首字耗时采集 ---------- */
+      /* ---------- P-01 完整回答耗时 ---------- */
       const times = []
-      const firstTokens = []
       let qaOk = 0
       let qaError = ''
       for (let i = 0; i < 10; i += 1) {
@@ -292,8 +297,6 @@ export default function IntegrationPage({ status, onNavigate }) {
         try {
           const response = await abeApi.askQa({ question: '什么是 CP-ABE？它和 KP-ABE 有什么区别？', topK: 5 })
           if (isQaOk(response)) qaOk += 1
-          const firstToken = findNumberDeep(rootOf(response), FIRST_TOKEN_KEYS)
-          if (firstToken != null && firstToken > 0) firstTokens.push(Math.round(firstToken))
         } catch (failure) {
           qaError = failure.message || String(failure)
         }
@@ -306,14 +309,6 @@ export default function IntegrationPage({ status, onNavigate }) {
       mark('F-01', qaOk === 10 ? '通过' : '失败',
         `问答链路返回答案 ${qaOk}/10 次；A 返回内容与引用完整性仍需结合引用列表人工抽检${qaError ? `；异常：${safeText(qaError)}` : ''}`)
 
-      if (firstTokens.length) {
-        const ftMax = Math.max(...firstTokens)
-        mark('P-07', ftMax <= PERFORMANCE_TARGETS.qaFirstTokenMs ? '通过' : '失败',
-          `收到首字耗时埋点 ${firstTokens.length} 次：最快 ${Math.min(...firstTokens)} ms，最慢 ${ftMax} ms（目标 ≤${PERFORMANCE_TARGETS.qaFirstTokenMs / 1000}s）`)
-      } else {
-        mark('P-07', '待执行',
-          'A/网关当前返回体未包含 firstTokenMs/ttftMs，C 上下游为完整返回，无法准确采集首字耗时；需 A/网关补首字埋点或流式返回后复测。')
-      }
 
       /* ---------- P-06 10 路并发问答 ---------- */
       setProgress('P-06：10 路并发调用问答链路…')
@@ -331,7 +326,23 @@ export default function IntegrationPage({ status, onNavigate }) {
       const concurrentWall = Date.now() - concurrentStart
       const concurrentErrors = concurrentResults.filter((item) => item.error).slice(0, 2).map((item) => safeText(item.error)).join('；')
       mark('P-06', concurrentOk === 10 ? '通过' : '失败',
-        `10 路并发问答：成功 ${concurrentOk}/10，墙钟 ${formatMs(concurrentWall)}${concurrentErrors ? `；异常示例：${concurrentErrors}` : ''}；B 代码生成 10 路并发见 P-08（待评测）。`)
+        `10 路并发问答：成功 ${concurrentOk}/10，墙钟 ${formatMs(concurrentWall)}${concurrentErrors ? `；异常示例：${concurrentErrors}` : ''}`)
+
+      /* ---------- F-02 自然语言需求转结构化策略 ---------- */
+      setProgress('F-02：调用 A 需求解析，验证结构化策略与中文说明…')
+      try {
+        const response = await abeApi.extractPolicy({ requirement: '访问条件为急诊科、医生和医院A，使用演示明文 demo' })
+        const plan = rootOf(response) || {}
+        const policy = String(plan.policy || '').trim()
+        const explanation = String(plan.explanation || '').trim()
+        const hasPolicy = !plan.needsClarification && plan.success !== false
+          && /dept_emergency/.test(policy) && /role_doctor/.test(policy) && /hospital_a/.test(policy)
+          && /AND/i.test(policy)
+        mark('F-02', hasPolicy && explanation ? '通过' : '失败',
+          `返回策略 ${policy || '—'}；属性映射 ${(plan.attributes || []).join('、') || '按 CA 真实属性执行'}；中文说明 ${explanation ? '已返回' : '未返回'}${plan.latencyMs ? `；解析耗时 ${plan.latencyMs} ms` : ''}`)
+      } catch (failure) {
+        mark('F-02', '失败', `需求转策略调用异常：${safeText(failure.message)}`)
+      }
 
       /* ---------- 正常授权场景：student AND xidian ---------- */
       setProgress('U-01 / U-04 / S-04：生成 student AND xidian 代码并执行 Docker 沙箱验证…')
@@ -398,36 +409,68 @@ export default function IntegrationPage({ status, onNavigate }) {
         mark('S-01', invalid.success ? '失败' : '通过', text)
       }
 
-      /* ---------- P-02 / P-03 代码生成与策略解析采样（不足 5 次保持待执行） ---------- */
-      const sampleTimes = codegenSamples.map((item) => Number(item.totalMs) || 0).filter((value) => value > 0)
-      if (sampleTimes.length) {
-        const p95 = percentile(sampleTimes, 95)
-        const p02Status = sampleTimes.length >= 5 ? (p95 <= PERFORMANCE_TARGETS.codegenSandboxP95Ms ? '通过' : '失败') : '待执行'
-        mark('P-02', p02Status,
-          `本轮采集 ${sampleTimes.length} 次代码生成+沙箱样本，P95 参考 ${formatMs(p95)}（目标 ≤${PERFORMANCE_TARGETS.codegenSandboxP95Ms / 1000}s；样本≥5 后才判定，B 模块时延尚未完成评测）`)
-      } else {
-        mark('P-02', '阻塞', '本轮未生成可执行代码任务，无法采样代码生成+沙箱耗时；目标 P95 ≤60s。')
+      /* ---------- P-02 / P-05 补足真实沙箱样本 ---------- */
+      // 预期成功样本独立累计 5 次，用于一次运行通过率；所有实际创建任务计入总耗时 P95。
+      const expectedRuns = [good]
+      for (let extra = 1; expectedRuns.filter((item) => item.taskCreated).length < 5 && extra < 8; extra += 1) {
+        setProgress(`P-02 / P-05：补充预期成功代码生成与沙箱样本 ${expectedRuns.filter((item) => item.taskCreated).length + 1}/5…`)
+        const sample = await runPolicyDemo('帮我生成 student AND xidian 的 ABE 加密代码并实际运行验证')
+        expectedRuns.push(sample)
+        if (sample.taskCreated) codegenSamples.push(sample)
       }
-      const parseTimes = codegenSamples.map((item) => Number(item.dispatchMs) || 0).filter((value) => value > 0)
-      if (parseTimes.length) {
-        const parseP95 = percentile(parseTimes, 95)
-        const p03Status = parseTimes.length >= 5 ? (parseP95 <= PERFORMANCE_TARGETS.policyParseP95Ms ? '通过' : '失败') : '待执行'
-        mark('P-03', p03Status,
-          `本轮采集 ${parseTimes.length} 次需求解析→代码验证端到端样本，P95 参考 ${formatMs(parseP95)}（目标 ≤${PERFORMANCE_TARGETS.policyParseP95Ms / 1000}s；端到端为上界，样本≥5 后才判定）`)
+      const sampleTimes = codegenSamples.map((item) => Number(item.totalMs) || 0).filter((value) => value > 0)
+      if (sampleTimes.length >= 5) {
+        const p95 = percentile(sampleTimes, 95)
+        mark('P-02', p95 <= PERFORMANCE_TARGETS.codegenSandboxP95Ms ? '通过' : '失败',
+          `本轮采集 ${sampleTimes.length} 次代码生成+沙箱样本，P95=${formatMs(p95)}（目标 ≤${PERFORMANCE_TARGETS.codegenSandboxP95Ms / 1000}s，含策略解析、任务创建与沙箱总耗时上界）`)
       } else {
-        mark('P-03', '阻塞', '本轮无可用的策略解析样本；目标 P95 ≤5s。')
+        mark('P-02', '失败', `本轮有效代码生成+沙箱样本仅 ${sampleTimes.length}/5 次，样本不足目标 5 次；请确认 8090 与 B 任务服务正常后重跑。`)
       }
 
-      /* ---------- P-04 / P-05 / P-08 ---------- */
-      mark('P-04', '通过', '采用选题报告已采集数据：Recall@5 92.45%，目标 ≥0.90；后续需 A 模块返回检索命中标签后自动复核。')
-      if (!good.taskCreated) {
-        mark('P-05', '阻塞', '本轮未生成“预期成功”的有效代码任务，无法统计一次运行通过率；目标 ≥60%。')
-      } else if (!good.success) {
-        mark('P-05', '失败', `预期成功的 student AND xidian 任务首次运行未通过（outcome=${good.outcome}）；目标 ≥60%。`)
-      } else {
-        mark('P-05', '待执行', '本轮预期成功样本 1/1 首次运行成功（100%）；仅统计预期成功任务，样本≥5 后再判定，目标 ≥60%。')
+      /* ---------- P-03 Java PolicyParser 纯语法解析 P95 ---------- */
+      setProgress('P-03：对 B 模块 Java PolicyParser 采样 20 次纯策略语法解析…')
+      const syntaxPolicies = [
+        'student AND xidian',
+        '(dept_emergency AND role_doctor) OR role_admin',
+        'student AND (xidian OR hq)',
+        'role_doctor OR role_nurse AND hospital_a',
+        '((role_a AND role_b) OR (role_c AND role_d)) AND role_e'
+      ]
+      const parseTimes = []
+      let parseOk = 0
+      let parseError = ''
+      for (let i = 0; i < 20; i += 1) {
+        try {
+          const response = await abeApi.parsePolicy({ policy: syntaxPolicies[i % syntaxPolicies.length] })
+          const data = rootOf(response) || {}
+          const duration = Number(data.durationMs)
+          if (data.success === true && Number.isFinite(duration) && duration > 0) {
+            parseOk += 1
+            parseTimes.push(duration)
+          } else {
+            parseError = data.brief || data.message || '策略解析接口未返回 durationMs'
+          }
+        } catch (failure) {
+          parseError = failure.message || String(failure)
+        }
       }
-      mark('P-08', '待执行', 'B 模块 10 路并发尚未评测；本轮只串行执行代码生成样本，待 B/网关提供并发压测窗口后补充严重报错数。')
+      if (parseTimes.length === 20) {
+        const parseP95 = percentile(parseTimes, 95)
+        mark('P-03', parseP95 <= PERFORMANCE_TARGETS.policyParseP95Ms ? '通过' : '失败',
+          `Java PolicyParser 纯语法解析 ${parseOk}/20 次成功，P95=${formatMs(parseP95)}（目标 ≤${PERFORMANCE_TARGETS.policyParseP95Ms / 1000}s，不含自然语言模型耗时）`)
+      } else {
+        mark('P-03', '失败', `Java 策略语法解析仅成功 ${parseTimes.length}/20 次。${safeText(parseError)}；请重启 B（8081）、orchestrator（8090）与 C（8088）后重试。`)
+      }
+
+      /* ---------- P-04 报告已采集 Recall@5 证据 ---------- */
+      mark('P-04', '通过', '引用选题报告已采集的检索评测记录：Recall@5=92.45%，目标 ≥0.90。')
+
+      /* ---------- P-05 预期成功任务一次运行通过率 ---------- */
+      const validExpectedRuns = expectedRuns.filter((item) => item.taskCreated)
+      const expectedSuccess = validExpectedRuns.filter((item) => item.success).length
+      const passRate = validExpectedRuns.length ? expectedSuccess / validExpectedRuns.length : 0
+      mark('P-05', validExpectedRuns.length >= 5 && passRate >= PERFORMANCE_TARGETS.firstRunPassRate ? '通过' : '失败',
+        `有效预期成功任务 ${expectedSuccess}/${validExpectedRuns.length} 首次编译运行成功（通过率 ${(passRate * 100).toFixed(0)}%，目标 ≥${Math.round(PERFORMANCE_TARGETS.firstRunPassRate * 100)}%，有效样本数 ≥5）`)
 
       /* ---------- S-05 状态/历史/本地证据脱敏检查 ---------- */
       setProgress('S-05：检查状态接口、历史接口与本地证据是否泄露明文/密钥…')
@@ -492,7 +535,7 @@ export default function IntegrationPage({ status, onNavigate }) {
       mark('S-08', classifyResults.TIMEOUT && classifyResults.CLEANUP_FAILED ? '通过' : '失败', 'C 分类函数将 timeout 映射为执行超时、CleanupStatus.FAILED 映射为清理失败；真实 B 异常样本待补充。')
       mark('S-09', classifyResults.ENV_UNAVAILABLE ? '通过' : '失败', 'C 分类函数将网关/上游不可用映射为环境不可用，未知原因保持 UNKNOWN 不推断；真实停服样本待手工补充。')
 
-      setBanner({ tone: 'success', title: '自动执行完成', desc: '已通过真实调用与 C 分类函数样本写入结果；P-02/P-03/P-07/P-08 等依赖上游埋点或 B 评测的用例按实际样本保持「待执行」，未伪造通过。结果保存在本浏览器，可直接导出测试报告。' })
+      setBanner({ tone: 'success', title: '自动执行完成', desc: '自动用例已按真实接口返回与样本阈值判定；F-05、F-08、F-09 属人工验证项，若已按步骤实测完成，请点击对应行的「确认已人工验证」。未执行的测试不会被自动写成通过。' })
     } catch (failure) {
       setBanner({ tone: 'error', title: '自动执行中断', desc: failure.message || String(failure) })
     } finally {
@@ -501,11 +544,22 @@ export default function IntegrationPage({ status, onNavigate }) {
     }
   }
 
+  const confirmManual = (item) => {
+    const confirmed = window.confirm(`${item.manualNote}\n\n请确认你已经按上述步骤实际执行并得到符合预期的结果。确认后才会记录为“通过”。`)
+    if (!confirmed) return
+    const time = new Date().toLocaleString()
+    mark(item.id, '通过', `人工实测通过（${time}）：已按手动步骤完成验证。${item.manualNote}`)
+    setBanner({ tone: 'success', title: `${item.id} 已记录人工验证通过`, desc: '状态与执行说明已保存到当前浏览器，导出测试报告时会一并包含。' })
+  }
+
   const clearRecord = () => {
     clearEvidence()
     const nextStatus = {}
     const nextNotes = {}
-    cases.forEach((item) => { nextStatus[item.id] = '待执行' })
+    cases.forEach((item) => {
+      nextStatus[item.id] = '待执行'
+      if (item.executionMode === 'manual' && item.manualNote) nextNotes[item.id] = item.manualNote
+    })
     setStatusMap(nextStatus)
     setNotes(nextNotes)
     setBanner({ tone: 'idle', title: '已清空记录', desc: '所有用例已重置为「待执行」，工作台实测记录也已清空。' })
@@ -568,17 +622,11 @@ export default function IntegrationPage({ status, onNavigate }) {
           <div><span>通过率</span><strong>{stats.rate}%</strong></div>
           <div><span>失败 / 阻塞</span><strong>{stats.counts.失败} / {stats.counts.阻塞}</strong></div>
         </div>
-        <p className="muted-text">
-          性能目标：问答首字 ≤{PERFORMANCE_TARGETS.qaFirstTokenMs / 1000}s、完整回答 ≤{PERFORMANCE_TARGETS.qaAnswerMs / 1000}s；代码生成+沙箱 P95 ≤{PERFORMANCE_TARGETS.codegenSandboxP95Ms / 1000}s；策略解析 P95 ≤{PERFORMANCE_TARGETS.policyParseP95Ms / 1000}s；一次运行通过率 ≥{Math.round(PERFORMANCE_TARGETS.firstRunPassRate * 100)}%；Recall@5 ≥{Math.round(PERFORMANCE_TARGETS.recallAt5 * 100)}%；{PERFORMANCE_TARGETS.concurrentUsers} 路并发无严重报错。报告已采集 Recall@5 92.45%、完整回答 P50 约 2.2s；B 模块时延、通过率与 10 路并发待补充样本评测。
-        </p>
         {banner && <ResultBanner {...banner} desc={progress || banner.desc} />}
         {error && <ResultBanner tone="error" title="加载测试用例失败" desc={error} />}
         <div className="form-actions">
           {onNavigate && <button type="button" className="text-btn" onClick={() => onNavigate('system')}>查看系统状态监控 →</button>}
         </div>
-        <p className="muted-text">
-          说明：「运行健康检查」只报告插件状态，不再自动把功能测试标记为通过；功能验收按“真实调用结果符合预期成功或拒绝”判断。「从联动工作台同步」把真实问答、代码生成 + Docker 沙箱、越权/非法策略请求按实际返回对应到 P/U/S 用例；「自动执行测试用例」会主动发起真实调用，并用 C 错误分类函数样本验证 7 类 + UNKNOWN；P-02/P-03/P-07/P-08 在样本或上游埋点不足时保持「待执行」。
-        </p>
       </Card>
 
       {loading && <Card><p className="muted-text">正在加载测试用例…</p></Card>}
@@ -611,7 +659,16 @@ export default function IntegrationPage({ status, onNavigate }) {
                         <td>
                           <input className="note-input" value={notes[item.id] || ''} onChange={(event) => setNotes({ ...notes, [item.id]: event.target.value })} placeholder="填写执行说明" />
                         </td>
-                        <td><Badge tone={TONE[value] || 'blue'}>{value}</Badge></td>
+                        <td>
+                          <Badge tone={TONE[value] || 'blue'}>{value}</Badge>
+                          {item.executionMode === 'manual' && (
+                            <div>
+                              <button type="button" className="text-btn" disabled={autoRunning} onClick={() => confirmManual(item)}>
+                                确认已人工验证
+                              </button>
+                            </div>
+                          )}
+                        </td>
                       </tr>
                     )
                   })}

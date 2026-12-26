@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { abeApi } from './api/abeApi.js'
+import { abeApi, setCurrentUsername } from './api/abeApi.js'
 import { caApi } from './api/caApi.js'
 import Sidebar from './components/Sidebar.jsx'
 import TopBar from './components/TopBar.jsx'
@@ -46,6 +46,10 @@ export default function App() {
       setLoadingStatus(false)
     }
   }, [])
+
+  useEffect(() => {
+    setCurrentUsername(user?.username || user?.name || '')
+  }, [user])
 
   useEffect(() => {
     let cancelled = false
