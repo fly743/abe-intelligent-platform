@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { abeApi } from '../api/abeApi.js'
 import { caApi } from '../api/caApi.js'
 import { Card, CodeBlock, EmptyState, JsonBlock, Loading, ResultBanner, Badge, Markdown } from '../components/ui.jsx'
-import { useChatState, setChatState, resetChat } from '../store/chatStore.js'
+import { useChatState, setChatState, resetChat, loadChatForEntry, captureChatScope } from '../store/chatStore.js'
 import { recordWorkbenchEvidence } from '../store/evidenceStore.js'
 import {
   classifyError, effectiveFeatureState, featureState, harnessAvailable, harnessStateOf,
@@ -58,8 +58,14 @@ export default function HomePage({ status, onNavigate }) {
   const [runError, setRunError] = useState('')
   const bottomRef = useRef(null)
   const runId = useMemo(() => new URLSearchParams(window.location.search).get('runId') || '', [])
-  const canOperate = !!runId && !runError
-  const latest = chat.latest || runSnapshot?.result || null
+  const linkedTaskId = useMemo(() => new URLSearchParams(window.location.search).get('task') || '', [])
+  const hasEntry = !!(runId || linkedTaskId)
+  const [entryReady, setEntryReady] = useState(false)
+  const [loadAttempt, setLoadAttempt] = useState(0)
+  const autoStarted = useRef(false)
+  const executionInFlight = useRef(false)
+  const canOperate = hasEntry && entryReady && !runLoading && !runError
+  const latest = canOperate ? (chat.latest || runSnapshot?.result || null) : null
 
   const orchState = effectiveFeatureState(status, 'dispatch')
   const qaState = effectiveFeatureState(status, 'qa')
@@ -111,15 +117,15 @@ export default function HomePage({ status, onNavigate }) {
 
   const messages = runLoading
     ? [{ id: 'run-loading', role: 'assistant', loading: true, content: '' }]
-    : (chat.messages?.length ? chat.messages : [WELCOME])
+    : (canOperate && chat.messages?.length ? chat.messages : [WELCOME])
 
-  if (!runId) {
+  if (!hasEntry) {
     entryBanner = {
       title: '等待从 Harness 工作台插件进入',
       desc: '请在 DeepSeek Harness 中先提出问题，并点击工作台插件返回的链接进入本工作台；进入后可以继续在页面内操作。'
     }
   } else if (runError) {
-    entryBanner = { title: '运行会话读取失败', desc: `${runError}。请回到 DeepSeek Harness 重新调用工作台插件生成链接。` }
+    entryBanner = { title: '任务或运行记录读取失败', desc: runError }
   }
 
   const refreshAttributes = async () => {
@@ -141,11 +147,33 @@ export default function HomePage({ status, onNavigate }) {
   }, [registryEnabled])
 
   useEffect(() => {
-    if (!runId) return
+    let cancelled = false
+    setEntryReady(false)
+    setRunSnapshot(null)
+    const cached = loadChatForEntry(runId ? `run:${runId}` : linkedTaskId ? `task:${linkedTaskId}` : '')
+    if (!hasEntry) return
     setRunLoading(true)
     setRunError('')
-    abeApi.getRun(runId)
+    const request = runId ? abeApi.getRun(runId).then(response => {
+      if (response.code !== 200 || response.data?.runId !== runId) throw new Error(response.msg || '运行编号不匹配')
+      if (linkedTaskId && response.data.result?.codegen?.task?.id !== linkedTaskId) throw new Error('链接中的任务编号与运行记录不一致')
+      return response
+    }) : caApi.task(linkedTaskId).then(task => {
+      if (task.id !== linkedTaskId) throw new Error('B 返回的任务编号不匹配')
+      const previous = cached.latest?.codegen?.task?.id === task.id ? cached.latest : null
+      return { data: { prompt: task.requirement, result: {
+        requirement: task.requirement, plan: { policy: task.policy },
+        codegen: { task: { id: task.id, policy: task.policy, expiresAt: task.expiresAt } },
+        ...(previous?.autoExecutionAttempted ? {
+          autoExecutionAttempted: true, execution: previous.execution || null, success: previous.success,
+          execError: previous.execution ? '' : previous.execError || '上次执行结果尚未确认，可重试原任务获取结果。'
+        } : {}),
+        message: previous?.execution ? '已核对原任务，以下为本页保存的历史执行结果。' : '已核对原 B 任务；未重新创建任务。'
+      } } }
+    })
+    request
       .then((response) => {
+        if (cancelled) return
         const snapshot = response.data ?? response
         setRunSnapshot(snapshot)
         const result = snapshot.result || {}
@@ -156,20 +184,32 @@ export default function HomePage({ status, onNavigate }) {
           || ''
         setChatState({
           messages: [
-            { id: `run-info-${snapshot.runId}`, role: 'assistant', content: `已载入 Harness 工作台会话 **${snapshot.runId}**。可以继续在下方输入，或直接确认执行右侧待执行任务。` },
+            { id: 'entry-info', role: 'assistant', content: runId ? `已载入 Harness 工作台会话 **${runId}**。` : `已从 B 核对原任务 **${linkedTaskId}**，核对后自动执行，无需确认。` },
             { id: `run-user-${snapshot.runId}`, role: 'user', content: snapshotPrompt || '（未记录原始需求）' },
             { id: `run-assistant-${snapshot.runId}`, role: 'assistant', content: snapshotAnswer || '本次运行没有文本问答结果，请在右侧查看访问策略、代码与验证结果。' }
           ],
           latest: result,
           pendingRequirement: result.stage === 'clarify' ? snapshotPrompt : ''
         })
+        setEntryReady(true)
       })
       .catch((error) => {
+        if (cancelled) return
+        resetChat()
         setRunSnapshot(null)
         setRunError(error.message || '读取运行快照失败')
       })
-      .finally(() => setRunLoading(false))
-  }, [runId])
+      .finally(() => { if (!cancelled) setRunLoading(false) })
+    return () => { cancelled = true }
+  }, [runId, linkedTaskId, loadAttempt])
+
+  useEffect(() => {
+    if (runId || !linkedTaskId || !canOperate || sending || !codegenEnabled
+      || latest?.codegen?.task?.id !== linkedTaskId || latest.execution || latest.execError
+      || latest.autoExecutionAttempted || autoStarted.current) return
+    autoStarted.current = true
+    void executeTask(linkedTaskId)
+  }, [runId, linkedTaskId, canOperate, sending, codegenEnabled, latest])
 
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: 'smooth' }) }, [messages.length, busy, runLoading])
 
@@ -198,6 +238,7 @@ export default function HomePage({ status, onNavigate }) {
         const nextUrl = new URL(window.location.href)
         nextUrl.searchParams.set('page', 'home')
         nextUrl.searchParams.set('runId', data.runId)
+        nextUrl.searchParams.delete('task')
         window.history.replaceState({}, '', nextUrl)
       }
       if (data.success === false || data.stage === 'error') {
@@ -307,11 +348,15 @@ export default function HomePage({ status, onNavigate }) {
   }
 
   async function executeTask(taskId) {
-    if (!taskId || sending || !codegenEnabled) return
+    if (!taskId || !canOperate || sending || !codegenEnabled || executionInFlight.current) return
+    executionInFlight.current = true
+    const scopeIsCurrent = captureChatScope()
+    setChatState(previous => ({ ...previous, latest: { ...previous.latest, autoExecutionAttempted: true } }))
     setBusy('正在执行任务并等待沙箱验证…')
     const execStart = Date.now()
     try {
       const rawExecution = await caApi.execute(taskId)
+      if (!scopeIsCurrent()) return
       const execution = normalizeExecution(rawExecution)
       const current = chat.latest || {}
       const execMs = Date.now() - execStart
@@ -326,7 +371,13 @@ export default function HomePage({ status, onNavigate }) {
       })
       setChatState((previous) => ({
         ...previous,
-        latest: redactSensitive({ ...(previous.latest || {}), execution, execError: '', execClassification: null })
+        latest: redactSensitive({ ...(previous.latest || {}), execution, execError: '', execClassification: null,
+          ...(linkedTaskId && !runId ? {
+            success: execution.outcome === 'SUCCESS' && execution.sandbox?.outcome === 'SUCCESS'
+              && execution.sandbox?.compilation === 'SUCCESS' && execution.sandbox?.execution === 'SUCCESS'
+              && execution.sandbox?.cleanup === 'SUCCESS',
+            message: '原任务执行结束，请分别查看业务与 Docker 阶段结果。'
+          } : {}) })
       }))
       const currentRunId = new URLSearchParams(window.location.search).get('runId')
       if (currentRunId) {
@@ -339,6 +390,7 @@ export default function HomePage({ status, onNavigate }) {
       }
       refreshAttributes()
     } catch (failure) {
+      if (!scopeIsCurrent()) return
       const classification = failure.classification || classifyError({ message: failure.message })
       setChatState((previous) => ({
         ...previous,
@@ -359,6 +411,7 @@ export default function HomePage({ status, onNavigate }) {
         }).catch(() => {})
       }
     } finally {
+      executionInFlight.current = false
       setBusy('')
     }
   }
@@ -370,6 +423,7 @@ export default function HomePage({ status, onNavigate }) {
   const codegen = latest?.codegen || null
   const task = codegen?.task || null
   const execution = latest?.execution ? normalizeExecution(latest.execution) : null
+  const linkedTaskPending = !!(linkedTaskId && !runId && latest?.codegen?.task?.id === linkedTaskId && !execution && !latest.execError)
   const executionError = latest?.execError
     ? (latest.execClassification || classifyError({ message: latest.execError }))
     : null
@@ -399,8 +453,8 @@ export default function HomePage({ status, onNavigate }) {
       <div className="chat-column">
         <Card
           className="chat-card"
-          title={runId ? 'C 前端联动工作台' : '等待从 Harness 进入'}
-          desc={runId
+          title={hasEntry ? 'C 前端联动工作台' : '等待从 Harness 进入'}
+          desc={hasEntry
             ? '已从 Harness 进入本次工作台会话；可以在页面内继续提问、提交需求、确认执行和查看完整结果。'
             : '请先在 DeepSeek Harness 提问，再点击工作台插件返回的链接进入本页面。'}
           extra={runId ? <button type="button" className="ghost-btn" onClick={() => { resetChat(); setPrompt(''); setRunSnapshot(null) }}>新对话</button> : null}
@@ -433,7 +487,8 @@ export default function HomePage({ status, onNavigate }) {
             <div ref={bottomRef} />
           </div>
 
-          {runId ? (
+          {runError && <button type="button" className="ghost-btn" disabled={runLoading} onClick={() => setLoadAttempt(value => value + 1)}>重试载入原任务或运行记录</button>}
+          {hasEntry ? (
             <>
               <div className="example-chips">
                 {EXAMPLES.map((example) => (
@@ -503,15 +558,15 @@ export default function HomePage({ status, onNavigate }) {
         <Card
           title="联动结果"
           desc="自动汇总本次请求涉及的问答内容、访问策略、生成代码、加解密流程与运行结果。"
-          extra={<Badge tone={latest?.success && !latest?.failed ? 'green' : latest ? 'red' : 'gray'}>{latest?.success && !latest?.failed ? '联动成功' : latest ? '存在异常' : '等待请求'}</Badge>}
+          extra={<Badge tone={linkedTaskPending ? 'gray' : latest?.success && !latest?.failed ? 'green' : latest ? 'red' : 'gray'}>{linkedTaskPending ? '等待执行结果' : latest?.success && !latest?.failed ? '联动成功' : latest ? '存在异常' : '等待请求'}</Badge>}
         >
           {!latest && <EmptyState title="等待自然语言请求" desc="在左侧输入问题或需求，这里会展示多插件联动全过程。" />}
 
           {latest && (
             <div className="result-stack">
               <ResultBanner
-                tone={latestFailed ? 'error' : 'success'}
-                title={latestFailed ? '本次联动出现异常' : '多插件联动完成'}
+                tone={linkedTaskPending ? 'idle' : latestFailed ? 'error' : 'success'}
+                title={linkedTaskPending ? '原任务已载入' : latestFailed ? '本次联动出现异常' : '多插件联动完成'}
                 desc={latest.message
                   ? latest.message
                   : `${latest.source ? `调度来源：${latest.source}；` : ''}${latest.durationMs ? `网关耗时 ${latest.durationMs} ms；` : ''}${latest.finishedAt ? `完成于 ${latest.finishedAt}` : ''}`}
@@ -700,10 +755,10 @@ export default function HomePage({ status, onNavigate }) {
                     )}
                     {!execution && (
                       <>
-                        <button type="button" className="primary-btn" disabled={sending || !codegenEnabled} onClick={() => executeTask(task.id)}>
-                          {sending ? '正在执行…' : '人工确认并执行加解密验证'}
-                        </button>
-                        <p className="muted-text">任务由 Harness 代码生成插件创建；该按钮仅确认已创建的待执行任务，不会重新生成策略或代码。</p>
+                        {(!linkedTaskId || runId || latest.execError) && <button type="button" className="primary-btn" disabled={!canOperate || sending || !codegenEnabled} onClick={() => executeTask(task.id)}>
+                          {sending ? '正在执行…' : linkedTaskId && !runId ? '重试执行原任务' : '人工确认并执行加解密验证'}
+                        </button>}
+                        <p className="muted-text">{linkedTaskId && !runId ? '原 B 任务核对后自动执行；失败时可手动重试，不会重新创建任务。' : '任务由 Harness 代码生成插件创建；该按钮仅确认已创建的待执行任务，不会重新生成策略或代码。'}</p>
                       </>
                     )}
                   </div>

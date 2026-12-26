@@ -1,10 +1,10 @@
 /** 使用同源 Session 访问 B 模块 CA 服务，保留 HTTP 错误供页面判断。 */
-async function request(path, options, protectedRoute = true) {
+async function request(path, options, protectedRoute = true, signal) {
   let response
   try {
-    response = await fetch(path, { ...options, credentials: 'same-origin' })
+    response = await fetch(path, { ...options, credentials: 'same-origin', ...(signal ? { signal } : {}) })
   } catch {
-    throw new Error('无法连接 CA 服务，请检查 B 模块和代理。')
+    throw new Error(signal?.aborted ? '任务读取超时，请重试载入原任务。' : '无法连接 CA 服务，请检查 B 模块和代理。')
   }
   const body = await response.json().catch(() => null)
   if (!response.ok) {
@@ -54,6 +54,11 @@ export const caApi = {
   requestAttributes: (data) => post('/api/ca/attribute-requests', data),
   pendingRequests: () => request('/api/ca/admin/attribute-requests'),
   reviewRequest: (id, data) => post(`/api/ca/admin/attribute-requests/${encodeURIComponent(id)}/decision`, data),
-  task: (id) => request(taskPath(id)),
+  task: async (id) => {
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), 15000)
+    try { return await request(taskPath(id), undefined, true, controller.signal) }
+    finally { clearTimeout(timer) }
+  },
   execute: (id) => post(`${taskPath(id)}/execute`, {})
 }

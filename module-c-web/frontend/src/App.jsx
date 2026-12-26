@@ -48,13 +48,16 @@ export default function App() {
   }, [])
 
   useEffect(() => {
+    let cancelled = false
     caApi.me()
       .then((me) => {
+        if (cancelled) return
         setUser(me)
         loadChatForUser(me?.username || me?.name || 'default')
       })
-      .catch(() => setUser(null))
-      .finally(() => setChecking(false))
+      .catch(() => { if (!cancelled) setUser(null) })
+      .finally(() => { if (!cancelled) setChecking(false) })
+    return () => { cancelled = true }
   }, [])
 
   useEffect(() => {
@@ -79,7 +82,6 @@ export default function App() {
     setPage(id)
     const url = new URL(window.location.href)
     url.searchParams.set('page', id)
-    url.searchParams.delete('task')
     window.history.replaceState({}, '', url)
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }

@@ -7,11 +7,12 @@ import { redactSensitive } from '../lib/status.js'
  * 同时按用户名写入 localStorage，刷新页面也能恢复。
  */
 let currentUser = 'default'
+let currentEntry = ''
 let state = { messages: [], latest: null, pendingRequirement: '' }
 const listeners = new Set()
 
 function storageKey() {
-  return `abe-c-workbench-chat-${currentUser}`
+  return `abe-c-workbench-chat-${currentUser}-${currentEntry}`
 }
 
 function emit() {
@@ -19,6 +20,7 @@ function emit() {
 }
 
 function persist() {
+  if (!currentEntry) return
   try {
     window.localStorage.setItem(storageKey(), JSON.stringify(state))
   } catch {
@@ -39,6 +41,12 @@ export function useChatState() {
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
 }
 
+/** 异步执行完成时，禁止把上一账号/入口的结果写入当前会话。 */
+export function captureChatScope() {
+  const user = currentUser, entry = currentEntry
+  return () => user === currentUser && entry === currentEntry
+}
+
 export function setChatState(updater) {
   const next = typeof updater === 'function' ? updater(state) : { ...state, ...updater }
   // 写入全局状态与 localStorage 前再次脱敏，避免已有缓存或上游返回把明文/密钥留在浏览器。
@@ -56,9 +64,15 @@ export function resetChat() {
 /** 登录用户变化时，读取该用户自己的会话缓存。 */
 export function loadChatForUser(username) {
   currentUser = username || 'default'
+  loadChatForEntry('')
+}
+
+/** 任务与运行分别隔离；旧版仅按用户名保存的缓存不作为当前入口结果。 */
+export function loadChatForEntry(entry) {
+  currentEntry = entry
   let restored = { messages: [], latest: null, pendingRequirement: '' }
   try {
-    const raw = window.localStorage.getItem(storageKey())
+    const raw = currentEntry && window.localStorage.getItem(storageKey())
     if (raw) {
       const parsed = JSON.parse(raw)
       restored = {
@@ -74,6 +88,7 @@ export function loadChatForUser(username) {
   emit()
   // 若旧缓存包含明文/密钥，读取时脱敏后立即回写，避免继续留在 localStorage。
   persist()
+  return state
 }
 
 export function clearChatForUser() {
