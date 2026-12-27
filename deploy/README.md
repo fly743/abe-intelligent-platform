@@ -13,9 +13,21 @@ CREATE DATABASE abe_platform CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;
 USE abe_platform;
 ```
 
-选中目标数据库，新环境先执行 [schema.sql](mysql/schema.sql)，再执行 [attribute-requests.sql](mysql/attribute-requests.sql)。已有 CA 数据库只需执行第二个脚本，再重新打包并重启 B 或 D。第二个脚本可重复执行，按需创建申请表或补齐实际下发属性列。MySQL DDL 不保证整个文件原子执行，中途失败需先检查已创建的表和列。
+选中目标数据库，新环境按顺序执行 [schema.sql](mysql/schema.sql)、[attribute-requests.sql](mysql/attribute-requests.sql)、[shared-ciphertexts.sql](mysql/shared-ciphertexts.sql)。已有 CA 数据库保留现有数据，只执行尚未安装功能的增量脚本，不重跑 schema.sql。后两个脚本可重复执行；申请脚本按需补齐列，共享密文脚本只补建表，不修复已有同名表的结构。MySQL DDL 不保证整个文件原子执行，中途失败需先检查已创建的表和列。
 
 `users` 和 `user_attributes` 存储账号及已授予属性，`attribute_requests` 记录申请和审批状态。用户名和属性名区分大小写，属性最长 64 字符，与现有密码层规则一致。外键阻止引用不存在的用户，联合唯一约束阻止重复授权。脚本不包含默认用户、管理员或密码。
+
+`shared_ciphertexts` 保存共享密文及公开元数据，不保存原始明文、用户私钥或主密钥。发布任务编号有唯一约束，防止同一任务重复发布；共享列表采用投影查询，不加载密文字节。新实体随 B 和 D 一起扫描，首次使用新版前必须补建表，否则 JPA 的结构校验会阻止启动。
+
+已有项目 `.env.local` 和 MySQL 客户端的本机环境，可在项目根目录执行一次：
+
+```powershell
+.\scripts\ca.ps1 -Action InitSharedCiphertexts
+```
+
+该动作不要求先构建 JAR，读取既有 ABE_DB_* 配置，只执行共享表增量 SQL。密码不写入命令行或文件；缺少 ABE_DB_PASSWORD 时交互询问 MySQL 密码。环境变量 MYSQL_PWD 在客户端运行后恢复原值，不打印凭据。没有 mysql 客户端时，直接用已有图形客户端执行上述 SQL，不必重装数据库。应用账号没有 CREATE 权限时，由维护者使用已有建表账号执行同一 SQL，不需要提升应用日常权限。
+
+补表后重新构建、重启 B（如果使用 D 的集成入口，也要重建并重启 D）。共享查询为 `GET /api/ca/ciphertexts?page=0&size=20` 和 `GET /api/ca/ciphertexts/{ciphertextId}`，要求登录；没有发布记录时正常返回空 items，表示尚未发布，不是服务故障。第二阶段只接通持久化和查询，加密发布入口在后续阶段实现。
 
 建库建表可使用已有管理账号，应用日常连接建议使用仅获项目库权限的专用账号。MySQL 账号与 users 表中的 ADMIN/USER 无关。不要重置现有密码或修改其他项目库。
 

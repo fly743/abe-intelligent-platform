@@ -7,6 +7,12 @@ import org.springframework.web.bind.annotation.*;
 
 @RestControllerAdvice(basePackages = "com.abe.codegen.ca")
 public class CaErrors {
+    @ExceptionHandler(SharedCiphertextException.class)
+    ResponseEntity<?> sharedCiphertext(SharedCiphertextException e) {
+        return ResponseEntity.status(e.status()).body(Map.of(
+                "errorCode", e.errorCode(), "failureStage", e.failureStage(), "message", e.getMessage()));
+    }
+
     /** 将可预期的业务拒绝转换为可读提示，不返回异常堆栈。 */
     @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
     ResponseEntity<?> status(org.springframework.web.server.ResponseStatusException e) {
