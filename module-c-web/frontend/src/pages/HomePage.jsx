@@ -4,10 +4,7 @@ import { caApi } from '../api/caApi.js'
 import { Card, CodeBlock, EmptyState, JsonBlock, Loading, ResultBanner, Badge, Markdown } from '../components/ui.jsx'
 import { useChatState, setChatState, resetChat, loadChatForEntry, captureChatScope } from '../store/chatStore.js'
 import { recordWorkbenchEvidence } from '../store/evidenceStore.js'
-import {
-  classifyError, effectiveFeatureState, featureState, harnessAvailable, harnessStateOf,
-  labelOf, normalizeExecution, redactSensitive, stateOf
-} from '../lib/status.js'
+import { classifyError, effectiveFeatureState, featureState, normalizeExecution, redactSensitive } from '../lib/status.js'
 import { flattenPolicyAttributes, parsePolicyTree } from '../lib/policyTree.js'
 
 const EXAMPLES = [
@@ -27,6 +24,27 @@ const WELCOME = {
   role: 'assistant',
   content: '你好，我是 ABE 多插件联动工作台。已从 DeepSeek Harness 进入本次工作台会话，可以直接在下方继续描述需求，系统会按已启用的问答、代码生成与验证插件完成联动，并展示问答、访问策略、生成代码、加解密流程和运行结果。'
 }
+
+const DIRECT_WELCOME = {
+  id: 'direct-welcome',
+  role: 'assistant',
+  content: '已通过 Harness 工作台入口直接进入。无需再发送“调用工作台”，请直接在下方输入具体问题或代码生成需求，提交后系统会联动 A/B 插件并在右侧展示访问策略、代码与运行结果。'
+}
+
+const PLUGIN_GUIDES = [
+  {
+    key: 'A',
+    title: 'ABE 知识问答插件',
+    text: '基于项目 ABE 知识库，回答 ABE 基础概念、CP-ABE/KP-ABE/MA-ABE 方案对比、访问策略与加解密原理、属性撤销、工程实现及医疗应用流程，答案附引用来源，资料未覆盖时明确拒答；不判断系统运行状态，也不执行代码生成与验证。',
+    tone: 'a'
+  },
+  {
+    key: 'B',
+    title: 'ABE 代码生成与验证插件',
+    text: '根据用户需求解析访问策略，生成 ABE 密钥生成、加密与解密的 Java 示例代码，并结合当前账号的授权属性运行验证，展示执行结果与错误信息。',
+    tone: 'b'
+  }
+]
 
 function normalizePlan(plan) {
   if (!plan) return null
@@ -59,7 +77,8 @@ export default function HomePage({ status, onNavigate }) {
   const bottomRef = useRef(null)
   const runId = useMemo(() => new URLSearchParams(window.location.search).get('runId') || '', [])
   const linkedTaskId = useMemo(() => new URLSearchParams(window.location.search).get('task') || '', [])
-  const hasEntry = !!(runId || linkedTaskId)
+  const directEntry = useMemo(() => new URLSearchParams(window.location.search).get('entry') === 'workbench', [])
+  const hasEntry = !!(runId || linkedTaskId || directEntry)
   const [entryReady, setEntryReady] = useState(false)
   const [loadAttempt, setLoadAttempt] = useState(0)
   const autoStarted = useRef(false)
@@ -117,12 +136,12 @@ export default function HomePage({ status, onNavigate }) {
 
   const messages = runLoading
     ? [{ id: 'run-loading', role: 'assistant', loading: true, content: '' }]
-    : (canOperate && chat.messages?.length ? chat.messages : [WELCOME])
+    : (canOperate && chat.messages?.length ? chat.messages : directEntry ? [DIRECT_WELCOME] : [WELCOME])
 
   if (!hasEntry) {
     entryBanner = {
       title: '等待从 Harness 工作台插件进入',
-      desc: '请在 DeepSeek Harness 中先提出问题，并点击工作台插件返回的链接进入本工作台；进入后可以继续在页面内操作。'
+      desc: '可在 DeepSeek Harness 中说“打开/调用工作台”直接获取入口链接，或先提出问题再点击带 runId 的工作台链接。'
     }
   } else if (runError) {
     entryBanner = { title: '任务或运行记录读取失败', desc: runError }
@@ -150,7 +169,14 @@ export default function HomePage({ status, onNavigate }) {
     let cancelled = false
     setEntryReady(false)
     setRunSnapshot(null)
-    const cached = loadChatForEntry(runId ? `run:${runId}` : linkedTaskId ? `task:${linkedTaskId}` : '')
+    const cached = loadChatForEntry(runId ? `run:${runId}` : linkedTaskId ? `task:${linkedTaskId}` : directEntry ? 'workbench:direct' : '')
+    // 纯入口链接（entry=workbench）：直接进入可提问的空白工作台，不请求不存在的 runId。
+    if (directEntry && !runId && !linkedTaskId) {
+      setRunError('')
+      setRunLoading(false)
+      setEntryReady(true)
+      return undefined
+    }
     if (!hasEntry) return
     setRunLoading(true)
     setRunError('')
@@ -201,7 +227,7 @@ export default function HomePage({ status, onNavigate }) {
       })
       .finally(() => { if (!cancelled) setRunLoading(false) })
     return () => { cancelled = true }
-  }, [runId, linkedTaskId, loadAttempt])
+  }, [runId, linkedTaskId, directEntry, loadAttempt])
 
   useEffect(() => {
     if (runId || !linkedTaskId || !canOperate || sending || !codegenEnabled
@@ -432,32 +458,43 @@ export default function HomePage({ status, onNavigate }) {
     : null
   const latestFailed = !!(latest && (latest.failed || latest.success === false))
   const latestError = latestFailed ? classifyError(latest) : null
-  const timeline = latest?.timeline || []
   const questions = latest?.questions || []
   const policyTree = parsePolicyTree(plan?.policy)
   const policyAttributes = policyTree ? flattenPolicyAttributes(policyTree) : []
 
   const aUsed = !!(latest && (answer || plan || qa || questions.length))
   const bUsed = !!(latest && (codegen || execution))
-  const caUsed = !!(latest && (task || execution))
-
-  // 每次提问后 A / B / CA 卡片都展示：未涉及标记「无关」，插件关闭/离线时单独标记。
-  const pluginsUsed = useMemo(() => [
-    { key: 'A', name: 'A · ABE 知识问答', desc: '问答内容与访问策略解析', used: aUsed, state: qaState, stateLabel: pluginStateLabel(qaState) },
-    { key: 'B', name: 'B · 代码生成与验证', desc: '任务生成、加解密执行与沙箱验证', used: bUsed, state: codegenState, stateLabel: pluginStateLabel(codegenState) },
-    { key: 'CA', name: '注册中心 · 用户属性', desc: '统一签发与校验用户授权属性', used: caUsed, state: registryState, stateLabel: pluginStateLabel(registryState) }
-  ], [aUsed, bUsed, caUsed, qaState, codegenState, registryState])
 
   return (
-    <div className="home-layout">
-      <div className="chat-column">
+    <div className="home-page-stack">
+      <Card
+        className="plugin-guide-card"
+        title="AB 插件说明与操作指引"
+        desc="在左侧输入具体问题或代码生成需求后提交即可触发联动；右侧查看结果、确认待执行任务。"
+      >
+        <div className="plugin-guide-grid">
+          {PLUGIN_GUIDES.map((item) => (
+            <div className={`plugin-guide-item ${item.tone}`} key={item.key}>
+              <span className={`plugin-guide-tag ${item.tone}`}>{item.key}</span>
+              <div className="plugin-guide-body">
+                <strong>{item.title}</strong>
+                <p>{item.text}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="plugin-guide-steps">操作顺序：输入问题或需求 → 提交需求（触发多插件联动） → 查看右侧结果 / 人工确认执行 → 必要时按追问补充信息</div>
+      </Card>
+
+      <div className="home-layout">
+        <div className="chat-column">
         <Card
           className="chat-card"
           title={hasEntry ? 'C 前端联动工作台' : '等待从 Harness 进入'}
           desc={hasEntry
             ? '已从 Harness 进入本次工作台会话；可以在页面内继续提问、提交需求、确认执行和查看完整结果。'
-            : '请先在 DeepSeek Harness 提问，再点击工作台插件返回的链接进入本页面。'}
-          extra={runId ? <button type="button" className="ghost-btn" onClick={() => { resetChat(); setPrompt(''); setRunSnapshot(null) }}>新对话</button> : null}
+            : '可直接在 Harness 输入“打开工作台”获取纯入口链接，或先提问再点击带 runId 的链接。'}
+          extra={(runId || directEntry) ? <button type="button" className="ghost-btn" onClick={() => { resetChat(); setPrompt(''); setRunSnapshot(null) }}>新对话</button> : null}
         >
           <div className="flow-strip">
             {FLOW.map((step, index) => (
@@ -577,42 +614,6 @@ export default function HomePage({ status, onNavigate }) {
                   <Badge tone="red">{latestError.label}</Badge>
                   <span>{latestError.brief}</span>
                   <code>{latestError.code}</code>
-                </div>
-              )}
-
-              {pluginsUsed.length > 0 && (
-                <div className="plugin-used-row">
-                  {pluginsUsed.map((item) => {
-                    const itemReady = item.state === 'online' || item.state === 'enabled'
-                    const badgeTone = !itemReady ? 'gray' : item.used ? 'green' : 'gray'
-                    const badgeText = !itemReady ? pluginStateLabel(item.state) : item.used ? '已调用' : '无关'
-                    return (
-                      <div className="plugin-used" key={item.key} style={{ opacity: itemReady ? 1 : 0.55 }}>
-                        <span className="plugin-used-icon">{item.key}</span>
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                          <div>
-                            <strong>{item.name}</strong>
-                            <p>{item.desc}</p>
-                          </div>
-                          <Badge tone={badgeTone}>{badgeText}</Badge>
-                        </div>
-                      </div>
-                    )
-                  })}
-                </div>
-              )}
-
-              {timeline.length > 0 && (
-                <div className="timeline">
-                  {timeline.map((item, index) => (
-                    <div className={`timeline-item ${item.status}`} key={`${item.step}-${index}`}>
-                      <span className="timeline-dot" />
-                      <div>
-                        <strong>{item.step}</strong>
-                        <p>{item.detail}</p>
-                      </div>
-                    </div>
-                  ))}
                 </div>
               )}
 
@@ -790,37 +791,7 @@ export default function HomePage({ status, onNavigate }) {
             </div>
           )}
         </Card>
-
-        <Card title="状态口径" desc="Harness 插件启用状态决定工具和页面入口；Java 依赖服务健康状态仅表示后端是否可达。">
-          <div className="plugin-info-grid">
-            {(status?.harnessPlugins?.plugins || []).map((plugin) => {
-              const state = harnessStateOf(plugin)
-              return (
-                <div className="plugin-info" key={plugin.key}>
-                  <i className={state === 'enabled' ? 'online' : state === 'disabled' || state === 'not_loaded' ? 'disabled' : 'unknown'} />
-                  <div>
-                    <strong>{plugin.name} · {plugin.statusLabel}</strong>
-                    <p>{plugin.featureLabel} · {plugin.toolName} · 来源：{plugin.evidence || 'Harness profile'}</p>
-                  </div>
-                </div>
-              )
-            })}
-            {!harnessAvailable(status) && (
-              <p className="muted-text">未读取到 Harness profile，页面暂用依赖服务健康状态做降级判断，不能视为 Harness 插件联动通过。</p>
-            )}
-          </div>
-          <div className="plugin-info-grid">
-            {(status?.plugins || []).map((plugin) => (
-              <div className="plugin-info" key={plugin.key}>
-                <i className={stateOf(plugin)} />
-                <div>
-                  <strong>{plugin.name} · {labelOf(plugin)}</strong>
-                  <p>依赖服务健康状态，不作为 Harness 插件启用依据。</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </Card>
+      </div>
       </div>
     </div>
   )

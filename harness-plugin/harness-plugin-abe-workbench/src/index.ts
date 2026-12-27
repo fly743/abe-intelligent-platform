@@ -29,6 +29,57 @@ function buildWorkbenchLink(runId?: string, returnedUrl?: string): URL {
   return url
 }
 
+/** 纯打开工作台入口：不带 runId，但带 entry=workbench 让 C 前端直接开放输入。 */
+function buildDirectEntryLink(): URL {
+  const url = buildWorkbenchLink()
+  url.searchParams.delete('runId')
+  url.searchParams.delete('task')
+  url.searchParams.set('entry', 'workbench')
+  return url
+}
+
+/**
+ * 只表达“进入/打开/调用工作台”或“要工作台链接”，没有具体问题或业务需求。
+ * 使用严格整句匹配，避免把“在工作台里生成代码”等真实需求误判成纯入口。
+ */
+export function isPureWorkbenchEntry(question: string): boolean {
+  const raw = question.trim()
+  if (!raw) return false
+
+  // 1) 纯英文指令：同时支持 workbench 和 abe_workbench / abe-workbench / abe workbench 标识
+  const en = raw.toLowerCase().replace(/\s+/g, ' ').replace(/[.!?。！？]+$/, '').trim()
+  const enDirect = /^(?:please\s+|can\s+you\s+|could\s+you\s+|would\s+you\s+)?(?:open|enter|launch|start|go\s+to|call|invoke|run|use)\s+(?:the\s+)?(?:abe[_\s-]+workbench|workbench)(?:\s+(?:plugin|tool|page|ui|webpage|web\s+page))?$/i
+  const enLink = /^(?:(?:give|send|show|get)\s+me\s+(?:the\s+)?(?:abe[_\s-]+workbench|workbench)\s+(?:link|url|entry)|(?:abe[_\s-]+workbench|workbench)\s+(?:link|url|entry))$/i
+  if (enDirect.test(en) || enLink.test(en)) return true
+
+  // 2) 中文及中英混写：先把 abe_workbench / abe-workbench / abe workbench 统一归一成“工作台”再整句匹配
+  let s = raw
+    .toLowerCase()
+    .replace(/abe[_\s-]*workbench/g, '工作台')
+    .replace(/[\s，。！？、,.!?：:；;（）()\[\]【】“”"‘’'～~]/g, '')
+
+  for (let i = 0; i < 6; i += 1) {
+    const next = s.replace(/^(请帮我|麻烦帮我|请直接|直接|请|麻烦|帮我|给我|我要|我想|我想让你|现在请|请现在|现在|立刻|马上|辛苦)/, '')
+    if (next === s) break
+    s = next
+  }
+  if (!s) return false
+
+  const actionTarget = /^(调用|打开|进入|前往|跳转|跳转到|开启|启动|使用|运行|call|invoke|open)?(一下)?(一个|这个)?((c|c前端|前端|web|web展示|联动|展示)工作台|工作台)(页面|界面|入口|链接|地址|工具|插件)?(吧|一下)?$/
+  const linkRequest = /^(给(我)?(一个)?|发(给我)?(一个)?)(一个)?(联动|前端)?工作台(的)?(链接|入口|地址)(吧|一下)?$/
+  return actionTarget.test(s) || linkRequest.test(s)
+}
+
+function formatDirectEntry(): string {
+  const url = buildDirectEntryLink()
+  return [
+    '### ABE 联动工作台入口',
+    '工作台链接已准备好。本次仅打开工作台，未把这句话当作业务问题提交，也没有创建新的 runId。',
+    `[点击这里进入 C 前端联动工作台](${url.toString()})`,
+    '进入后可直接在工作台内输入问题、提交代码生成需求、确认执行任务并查看结果。',
+  ].join('\n\n')
+}
+
 /** 把 C 后端返回整理成一段文本：问答回答 + 策略 + 任务 + 轨迹 + 工作台会话链接。 */
 function formatResult(question: string, data: DispatchResult): string {
   const lines: string[] = [`问题：${question}`]
@@ -63,12 +114,13 @@ export function apply(ctx: Context): void {
   ctx.tools.register(defineTool({
     name: 'abe_workbench',
     description: [
-      'ABE 智能开发平台的 Web 展示插件：为一次多插件联动生成或复用 runId，并返回 C 前端工作台链接（默认 http://localhost:5173）。',
+      'ABE 智能开发平台的 Web 展示插件：返回 C 前端工作台链接（默认 http://localhost:5173）；具体业务问题会创建或复用 runId，单纯进入工作台只返回入口链接、不创建 runId。',
+      '当用户本轮只是想进入、打开、调用工作台或索要工作台链接，且没有给出具体问题或业务需求时，必须调用本工具获取入口链接；不要自行把它当成知识问题回答。纯入口指令包括“帮我调用工作台”“请调用 abe_workbench”“调用 abe-workbench”“call abe-workbench”等。此时返回纯入口链接、没有 runId，提示用户点击链接进入后再输入具体问题。',
       '在 ReAct 多插件联动中，若问答插件或代码生成插件已返回 runId，必须把同一个 runId 传给本工具，直接生成该次运行的展示链接；只有没有 runId 时才由本工具调用 ABE 联动后端创建运行。',
       '当需要把 ABE 问答、访问策略、生成代码、加解密流程和验证结果展示给用户，或生成工作台入口时使用本工具。进入工作台后用户可继续输入、确认执行任务并查看联动结果。',
       'question 参数必须逐字复制用户本轮原始消息全文，禁止扩写、改写、润色或擅自补充示例参数；例如用户只说“请调用 abe_workbench 帮我演示一个 ABE 属性加密示例”，就不得自行添加 demo、student AND xidian、属性密钥或解密条件等内容。',
       '工具只转发用户问题文本与运行编号，不接收或返回账号密码、Session、主密钥、用户私钥等敏感信息。',
-      '回答中必须保留工具返回的工作台链接与 runId；进入 C 前端工作台后可继续操作，但在用户确认执行前不要声称已经完成加解密或解密成功。',
+      '回答中必须保留工具返回的工作台链接；有 runId 时一并保留 runId，纯入口链接没有 runId 时不要编造 runId。进入 C 前端工作台后可继续操作，但在用户确认执行前不要声称已经完成加解密或解密成功。',
     ].join('\n'),
     parameters: {
       question: { type: 'string', required: true, description: '必须逐字复制用户本轮原始消息全文，不得扩写、改写或补充；仅剔除口令、密钥等敏感信息。' },
@@ -79,6 +131,11 @@ export function apply(ctx: Context): void {
       const question = String(args.question ?? '').trim()
       if (!question) throw new Error('问题不能为空')
       const existingRunId = String(args.runId ?? '').trim()
+
+      // 特殊入口指令：只说进入/调用工作台且没有前序 runId 时，只给链接，不调用 /api/chat/dispatch。
+      if (!existingRunId && isPureWorkbenchEntry(question)) {
+        return formatDirectEntry()
+      }
 
       // 多插件联动：前序插件已创建 runId 时只进入对应工作台会话，不重复调用业务。
       if (existingRunId) {
