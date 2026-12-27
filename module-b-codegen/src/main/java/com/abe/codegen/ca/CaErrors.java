@@ -9,8 +9,22 @@ import org.springframework.web.bind.annotation.*;
 public class CaErrors {
     @ExceptionHandler(SharedCiphertextException.class)
     ResponseEntity<?> sharedCiphertext(SharedCiphertextException e) {
-        return ResponseEntity.status(e.status()).body(Map.of(
+        return ResponseEntity.status(e.status()).cacheControl(CacheControl.noStore()).body(Map.of(
                 "errorCode", e.errorCode(), "failureStage", e.failureStage(), "message", e.getMessage()));
+    }
+
+    @ExceptionHandler(org.springframework.http.converter.HttpMessageNotReadableException.class)
+    ResponseEntity<?> malformed() {
+        return ResponseEntity.badRequest().cacheControl(CacheControl.noStore()).body(Map.of(
+                "errorCode", "INVALID_INPUT", "failureStage", "VALIDATION",
+                "message", "请求内容无效，请检查 JSON 格式、字段名称和字段类型后重新提交"));
+    }
+
+    @ExceptionHandler(InterruptedException.class)
+    ResponseEntity<?> interrupted() {
+        return ResponseEntity.status(503).cacheControl(CacheControl.noStore()).body(Map.of(
+                "errorCode", "EXECUTION_INTERRUPTED", "failureStage", "EXECUTION",
+                "message", "任务执行已中断，可在工作台重试原任务；已发布的记录不会重复创建"));
     }
 
     /** 将可预期的业务拒绝转换为可读提示，不返回异常堆栈。 */

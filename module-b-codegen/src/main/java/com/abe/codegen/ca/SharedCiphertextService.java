@@ -67,10 +67,7 @@ public class SharedCiphertextService {
     public View publish(String sourceTaskId, Long creatorId, String name, String policy,
                         byte[] ciphertextData, byte[] systemFingerprint) {
         String taskId = normalizeUuid(sourceTaskId, "任务编号无效，请重新创建加密任务");
-        String title = name == null ? "" : name.strip();
-        if (title.isEmpty() || title.length() > 100 || title.codePoints().anyMatch(Character::isISOControl)) {
-            throw invalid("请填写 1 至 100 字符的公开名称，且不要包含控制字符或敏感内容");
-        }
+        String title = normalizeName(name);
         if (creatorId == null || creatorId <= 0) throw invalid("发布账号无效，请重新登录后再试");
         if (policy == null || policy.length() > 4096) throw invalid("请提供不超过 4096 字符的访问策略");
         try { new PolicyParser().parse(policy); }
@@ -122,6 +119,14 @@ public class SharedCiphertextService {
 
     private static View view(Metadata item) {
         return new View(item.getCiphertextId(), item.getName(), item.getCreatorName(), item.getPolicy(), item.getCreatedAt());
+    }
+
+    static String normalizeName(String name) {
+        String title = name == null ? "" : name.strip();
+        if (title.isEmpty() || title.length() > 100 || title.codePoints().anyMatch(Character::isISOControl)) {
+            throw invalid("请填写 1 至 100 字符的公开名称，且不要包含控制字符或敏感内容");
+        }
+        return title;
     }
 
     private static String normalizeId(String id) {

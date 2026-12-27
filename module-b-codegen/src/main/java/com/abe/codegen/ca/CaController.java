@@ -2,6 +2,8 @@ package com.abe.codegen.ca;
 
 import java.security.Principal;
 import java.util.*;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -29,12 +31,16 @@ public class CaController {
         if (request.userId() == null) throw new IllegalArgumentException("请选择用户");
         return users.revoke(p.getName(), request.userId(), request.attribute());
     }
-    /** 工作台直接输入策略时创建待确认任务。 */
-    @PostMapping("/tasks") public CaTaskService.View create(@RequestBody CaTaskService.Input request) { return tasks.create(request); }
-    @GetMapping("/tasks/{id}") public CaTaskService.View view(@PathVariable String id, Principal p) { return tasks.view(id, p.getName()); }
+    /** 保留已有会话创建接口；用户任务入口仍为 DSH 对话。 */
+    @PostMapping("/tasks") public ResponseEntity<CaTaskService.View> create(@RequestBody CaTaskService.Input request, Principal p) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(tasks.create(request, p.getName()));
+    }
+    @GetMapping("/tasks/{id}") public ResponseEntity<CaTaskService.View> view(@PathVariable String id, Principal p) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(tasks.view(id, p.getName()));
+    }
     /** 确认执行任务，身份来自 Session，属性来自数据库。 */
-    @PostMapping("/tasks/{id}/execute") public CaTaskService.Result execute(@PathVariable String id, Principal p) throws Exception {
-        return tasks.execute(id, p.getName());
+    @PostMapping("/tasks/{id}/execute") public ResponseEntity<CaTaskService.Result> execute(@PathVariable String id, Principal p) throws InterruptedException {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(tasks.execute(id, p.getName()));
     }
     @GetMapping("/public-key") public Map<String, String> publicKey() {
         return Map.of("publicKey", Base64.getEncoder().encodeToString(keys.crypto().exportPublicKey()));
