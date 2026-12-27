@@ -19,6 +19,20 @@ public final class DockerExampleExecutor {
     private static final long TIMEOUT_SECONDS = 45;
     private final Path module;
     private final long timeoutNanos;
+    enum Operation {
+        ENCRYPT("ENCRYPTION_SUCCESS", "加密代码运行成功"),
+        DECRYPT("DECRYPTION_SUCCESS", "授权解密成功");
+        final String marker;
+        final String message;
+        Operation(String marker, String message) { this.marker = marker; this.message = message; }
+    }
+
+    /** 向可信工作流交付已知的中断和清理状态，避免丢失已经完成的业务结果。 */
+    static final class ExecutionInterrupted extends InterruptedException {
+        private final SandboxResult result;
+        ExecutionInterrupted(SandboxResult result) { super(result.message()); this.result = result; }
+        SandboxResult result() { return result; }
+    }
     public DockerExampleExecutor(Path module) { this(module, TimeUnit.SECONDS.toNanos(TIMEOUT_SECONDS)); }
     // 包内验证使用较短时限，不允许从外部提交源码或设置容器参数。
     DockerExampleExecutor(Path module, long timeoutNanos) {
@@ -33,8 +47,12 @@ public final class DockerExampleExecutor {
 
     // 仅供同包工作流传入固定生成器的结果，不对外暴露任意源码执行接口。
     SandboxResult executeGenerated(CodegenResult generated, byte[] input) throws InterruptedException {
+        return executeGenerated(generated, input, Operation.DECRYPT);
+    }
+
+    SandboxResult executeGenerated(CodegenResult generated, byte[] input, Operation operation) throws InterruptedException {
         long deadline = System.nanoTime() + timeoutNanos;
-        if (input == null || input.length > MAX_INPUT) return result(SandboxResult.Outcome.INVALID_INPUT, "明文不能为空引用且不能超过 1 MiB");
+        if (input == null || input.length > MAX_INPUT) return result(SandboxResult.Outcome.INVALID_INPUT, "运行输入不能为空引用且不能超过 1 MiB");
         if (generated.status() != CodegenResult.Status.SUCCESS) return result(SandboxResult.Outcome.INVALID_INPUT, generated.message());
         DockerPreflight.Result preflight = DockerPreflight.check();
         if (preflight.status() != DockerPreflight.Status.READY) return result(SandboxResult.Outcome.ENVIRONMENT_UNAVAILABLE, preflight.message());
@@ -75,7 +93,10 @@ public final class DockerExampleExecutor {
             create.destroyForcibly();
             boolean removed = cleanup(container);
             Thread.currentThread().interrupt();
-            throw new InterruptedException(removed ? "容器创建被中断，已清理" : "容器创建被中断，清理未确认；请检查 Docker");
+            throw new ExecutionInterrupted(new SandboxResult(SandboxResult.StageStatus.NOT_RUN, SandboxResult.StageStatus.NOT_RUN,
+                    removed ? SandboxResult.Outcome.EXECUTION_FAILED : SandboxResult.Outcome.CLEANUP_FAILED,
+                    removed ? SandboxResult.CleanupStatus.SUCCESS : SandboxResult.CleanupStatus.FAILED,
+                    removed ? "容器创建被中断，已清理" : "容器创建被中断，清理未确认；请检查 Docker"));
         }
         Process p;
         try { p = new ProcessBuilder("docker", "start", "-a", "-i", container).redirectErrorStream(true).start(); }
@@ -102,7 +123,13 @@ public final class DockerExampleExecutor {
         catch (InterruptedException e) { interrupted = true; }
         if (interrupted) {
             Thread.currentThread().interrupt();
-            throw new InterruptedException(cleaned ? "容器执行被中断，已清理" : "容器执行被中断，清理未确认；请检查 Docker");
+            boolean compiled = hasStatusLine(output.toString(StandardCharsets.UTF_8), "ABE_COMPILED");
+            throw new ExecutionInterrupted(new SandboxResult(
+                    compiled ? SandboxResult.StageStatus.SUCCESS : SandboxResult.StageStatus.NOT_RUN,
+                    compiled ? SandboxResult.StageStatus.FAILED : SandboxResult.StageStatus.NOT_RUN,
+                    cleaned ? SandboxResult.Outcome.EXECUTION_FAILED : SandboxResult.Outcome.CLEANUP_FAILED,
+                    cleaned ? SandboxResult.CleanupStatus.SUCCESS : SandboxResult.CleanupStatus.FAILED,
+                    cleaned ? "容器执行被中断，已清理" : "容器执行被中断，清理未确认；请检查 Docker"));
         }
         if (!cleaned) return new SandboxResult(SandboxResult.StageStatus.NOT_RUN, SandboxResult.StageStatus.NOT_RUN, SandboxResult.Outcome.CLEANUP_FAILED, SandboxResult.CleanupStatus.FAILED, timedOut ? "容器执行超时且清理未确认，请检查 Docker" : "容器清理未确认，请检查 Docker");
         if (reader.isAlive() || writer.isAlive()) return new SandboxResult(SandboxResult.StageStatus.NOT_RUN, SandboxResult.StageStatus.NOT_RUN, SandboxResult.Outcome.EXECUTION_FAILED, SandboxResult.CleanupStatus.SUCCESS, "容器输入输出未正常结束");
@@ -114,8 +141,8 @@ public final class DockerExampleExecutor {
         if (!compiled && exit == 10) return new SandboxResult(SandboxResult.StageStatus.FAILED, SandboxResult.StageStatus.NOT_RUN, SandboxResult.Outcome.COMPILATION_FAILED, SandboxResult.CleanupStatus.SUCCESS, "生成的示例编译失败");
         if (!compiled) return new SandboxResult(SandboxResult.StageStatus.NOT_RUN, SandboxResult.StageStatus.NOT_RUN, SandboxResult.Outcome.EXECUTION_FAILED, SandboxResult.CleanupStatus.SUCCESS, "容器未正常进入编译阶段");
         if (writeFailed.get()) return new SandboxResult(SandboxResult.StageStatus.SUCCESS, SandboxResult.StageStatus.FAILED, SandboxResult.Outcome.EXECUTION_FAILED, SandboxResult.CleanupStatus.SUCCESS, "容器输入写入失败，无法确认执行结果");
-        if (exit == 0 && hasStatusLine(text, "DECRYPTION_SUCCESS")) return new SandboxResult(SandboxResult.StageStatus.SUCCESS, SandboxResult.StageStatus.SUCCESS, SandboxResult.Outcome.SUCCESS, SandboxResult.CleanupStatus.SUCCESS, "授权解密成功");
-        if (exit == 3 && hasStatusLine(text, "POLICY_NOT_SATISFIED")) return new SandboxResult(SandboxResult.StageStatus.SUCCESS, SandboxResult.StageStatus.FAILED, SandboxResult.Outcome.POLICY_NOT_SATISFIED, SandboxResult.CleanupStatus.SUCCESS, "用户属性不满足访问策略，请检查属性和策略表达式");
+        if (exit == 0 && hasStatusLine(text, operation.marker)) return new SandboxResult(SandboxResult.StageStatus.SUCCESS, SandboxResult.StageStatus.SUCCESS, SandboxResult.Outcome.SUCCESS, SandboxResult.CleanupStatus.SUCCESS, operation.message);
+        if (operation == Operation.DECRYPT && exit == 3 && hasStatusLine(text, "POLICY_NOT_SATISFIED")) return new SandboxResult(SandboxResult.StageStatus.SUCCESS, SandboxResult.StageStatus.FAILED, SandboxResult.Outcome.POLICY_NOT_SATISFIED, SandboxResult.CleanupStatus.SUCCESS, "用户属性不满足访问策略，请检查属性和策略表达式");
         return new SandboxResult(SandboxResult.StageStatus.SUCCESS, SandboxResult.StageStatus.FAILED, SandboxResult.Outcome.EXECUTION_FAILED, SandboxResult.CleanupStatus.SUCCESS, "示例运行失败，请检查运行环境和依赖；具体原因尚未确定");
     }
     private static boolean hasStatusLine(String output, String marker) {

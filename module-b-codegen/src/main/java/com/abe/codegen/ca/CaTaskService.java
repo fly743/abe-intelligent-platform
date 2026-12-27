@@ -200,13 +200,17 @@ public class CaTaskService {
             var encrypted = crypto.encrypt(new PolicyParser().parse(task.view.policy()), plain);
             var record = shared.publish(task.view.id(), creatorId, task.view.name(), task.view.policy(),
                     crypto.exportCiphertext(encrypted), BswCryptoService.publicKeyFingerprint(crypto.exportPublicKey()));
-            return publishedResult(task, record);
+            // 发布事务已经提交，先保留业务结果；沙箱异常不能回滚记录或诱发重复发布。
+            task.result = publishedResult(task, record);
+            task.plaintext = null;
+            return withExample(task.result, examples.executeEncryption(task.view.policy(), crypto, plain));
         } finally { Arrays.fill(plain, (byte) 0); }
     }
 
     private Result publishedResult(Task task, SharedCiphertextService.View record) {
         return new Result("SUCCESS", "加密并发布成功，可使用密文 ID 发起独立解密", task.view.policy(), List.of(),
-                null, null, null, null, Type.ENCRYPT, record.ciphertextId(), record.name(), record.createdAt());
+                null, null, examples.encryptionSource(task.view.policy()), null,
+                Type.ENCRYPT, record.ciphertextId(), record.name(), record.createdAt());
     }
 
     private Result decrypt(Task task, List<String> attributes) throws GeneralSecurityException {
@@ -220,32 +224,45 @@ public class CaTaskService {
             throw error(HttpStatus.CONFLICT, "KEY_SYSTEM_MISMATCH", "KEY",
                     "这条密文属于另一套 CA 参数，请维护者恢复对应参数；不要重新初始化或要求用户重复加密");
         }
-        BswCryptoService.EncryptedData encrypted;
-        try { encrypted = crypto.importCiphertext(record.getCiphertextData()); }
-        catch (IllegalArgumentException e) {
-            throw error(HttpStatus.INTERNAL_SERVER_ERROR, "CIPHERTEXT_INVALID", "EXECUTION",
-                    "共享密文数据校验失败，请联系维护者检查记录完整性；无需修改当前账号属性");
-        }
-        var key = crypto.generateKey(attributes);
+        byte[] ciphertext = record.getCiphertextData();
         try {
-            byte[] recovered = crypto.decrypt(key, encrypted);
+            BswCryptoService.EncryptedData encrypted;
+            try { encrypted = crypto.importCiphertext(ciphertext); }
+            catch (IllegalArgumentException e) {
+                throw error(HttpStatus.INTERNAL_SERVER_ERROR, "CIPHERTEXT_INVALID", "EXECUTION",
+                        "共享密文数据校验失败，请联系维护者检查记录完整性；无需修改当前账号属性");
+            }
+            var key = crypto.generateKey(attributes);
+            Result business;
             try {
-                return decryptionResult(task, record, attributes, "SUCCESS", "已使用当前账号的真实授权属性成功解密",
-                        new String(recovered, StandardCharsets.UTF_8));
-            } finally { Arrays.fill(recovered, (byte) 0); }
-        } catch (BswCryptoService.PolicyNotSatisfiedException e) {
-            return decryptionResult(task, record, attributes, "POLICY_NOT_SATISFIED",
-                    "当前账号的授权属性不满足访问策略，请先申请所需属性，获批后可在此任务重试；无需重新发布密文", null);
-        }
+                byte[] recovered = crypto.decrypt(key, encrypted);
+                try {
+                    business = decryptionResult(task, record, attributes, "SUCCESS", "已使用当前账号的真实授权属性成功解密",
+                            new String(recovered, StandardCharsets.UTF_8));
+                } finally { Arrays.fill(recovered, (byte) 0); }
+            } catch (BswCryptoService.PolicyNotSatisfiedException e) {
+                business = decryptionResult(task, record, attributes, "POLICY_NOT_SATISFIED",
+                        "当前账号的授权属性不满足访问策略，请先申请所需属性，获批后可在此任务重试；无需重新发布密文", null);
+            }
+            task.result = business;
+            // 同一份数据库密文和同一把 CA 获签私钥进入沙箱，不重新生成密文。
+            return withExample(business, examples.executeDecryption(crypto, key, ciphertext));
+        } finally { Arrays.fill(ciphertext, (byte) 0); }
     }
 
     private Result decryptionResult(Task task, SharedCiphertext record, List<String> attributes,
                                     String outcome, String message, String recovered) {
-        return new Result(outcome, message, task.view.policy(), attributes, null, recovered, null, null,
+        return new Result(outcome, message, task.view.policy(), attributes, null, recovered, examples.decryptionSource(), null,
                 Type.DECRYPT, record.getId(), record.getName(), record.getCreatedAt());
     }
 
-    /** 保留已有可信完整验证；新类型的独立源码和沙箱执行在下一阶段接入。 */
+    private Result withExample(Result business, CaExampleExecutor.Result example) {
+        return new Result(business.outcome(), business.message(), business.policy(), business.attributes(),
+                business.ciphertext(), business.recovered(), example.source(), example.sandbox(),
+                business.type(), business.ciphertextId(), business.name(), business.createdAt());
+    }
+
+    /** 保留已有可信完整验证，不改变其重新加密并回读的演示含义。 */
     private Result verify(Task task, List<String> attributes) throws Exception {
         if (attributes.isEmpty()) {
             throw error(HttpStatus.FORBIDDEN, "FORBIDDEN", "AUTHORIZATION",
