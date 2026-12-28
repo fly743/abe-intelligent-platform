@@ -115,9 +115,13 @@ async function health() {
 }
 
 /** 代码生成/执行类意图：含有生成或运行验证代码的动作描述。 */
-const CODEGEN_INTENT_RE = /(生成|编写|写出|写一段|写个|产出|制作|实现).{0,24}(代码|示例|程序|demo)|(运行|执行|编译).{0,12}(验证|代码|示例|程序|加密|解密)|(加密|解密)(代码|示例|程序)|(帮我|请|如何|怎么)?(加密|解密)(一下|以下|这段|这份|此)/
+const CODEGEN_INTENT_RE = /(生成|编写|写出|写一段|写个|产出|制作|实现).{0,24}(代码|示例|程序|demo)|(运行|执行|编译).{0,12}(验证|代码|示例|程序|加密|解密)|(加密|解密)(代码|示例|程序)|(帮我|请|如何|怎么)?(加密|解密)(一下|以下|这段|这份|此)|(?:帮我|请|我要|我想|需要)\s*(?:加密|encrypt)/i
 /** 知识问答类意图：问概念、对比、原理、流程、适用边界等。 */
 const KNOWLEDGE_INTENT_RE = /(什么是|是什么|什么意思|区别|不同|对比|比较|原理|为什么|为何|如何理解|如何工作|怎么实现|如何实现|适用|边界|常见问题|FAQ|解释|介绍|概念|机制|分类|有哪些|有什么|流程|步骤|演示|定义|基础|特点|优缺点|优点|缺点|场景|能否|是否|吗|[？?])/
+/** 明确要求验证或生成/运行示例代码时，继续走完整验证，不默认公开发布。 */
+const VERIFY_INTENT_RE = /(?:完整|全流程).{0,12}(?:验证|演示)|(?:加解密|加密.{0,8}解密).{0,12}(?:验证|演示)|(?:生成|编写|写出|写一段|写个|产出|制作|实现|运行|执行|编译).{0,24}(?:代码|示例|程序|demo)/i
+/** 用户明确拒绝发布时尊重其选择，保留原有不发布的验证流程。 */
+const NO_PUBLISH_INTENT_RE = /(?:不(?:要|用|必|需要|想)?|别|勿|无需|禁止|暂不|先不)\s*(?:再|自动)?(?:发布|共享|公开)|(?:do\s+not|don't|never)\s+(?:publish|share)|without\s+(?:publishing|sharing)/i
 
 function isKnowledgeIntent(requirement) {
   return KNOWLEDGE_INTENT_RE.test(requirement)
@@ -157,9 +161,10 @@ async function orchestrate(requirement) {
     } catch (e) { return { stage: 'error', message: e.message, totalMs: Date.now() - startedAt } }
   }
 
-  // 模型先提取名称、文本和访问条件，不在调用模型前用固定引号格式拦截用户。
-  if (/加密|encrypt/i.test(requirement) && /发布|共享|名称|命名|名为|文本[“"：:]/.test(requirement)
-      && !isPureKnowledgeIntent(requirement) && !/完整.{0,6}(验证|演示)/.test(requirement)) {
+  // 普通加密需求默认创建加密发布待确认任务，不要求出现“发布”或固定名称/文本格式。
+  // 知识问答、明确不发布及完整代码验证仍保留各自原有流程。
+  if (/加密|encrypt/i.test(requirement) && !isPureKnowledgeIntent(requirement)
+      && !VERIFY_INTENT_RE.test(requirement) && !NO_PUBLISH_INTENT_RE.test(requirement)) {
     let plan
     try {
       plan = await extractEncryption(requirement)

@@ -2,10 +2,12 @@
 
 用户先在 DSH 与模型对话，模型创建任务后返回工作台链接；登录工作台确认执行，插件不接收凭据、用户属性或密钥。
 
+普通“帮我加密……”请求默认创建加密发布任务，不要求额外说“发布”，也不询问是否发布。公开名称、原始文本和访问条件齐全后即可创建待确认任务；缺项只补问缺项，不自动编造名称或填入 demo。用户仍需在工作台点击“确认：加密并发布”，执行成功后记录才进入共享区。明确要求不发布或完整代码验证时，保留原有不发布的完整验证流程，并说明该流程还会尝试解密。
+
 | 工具 | 输入 | 用途 |
 | --- | --- | --- |
-| abe_encrypt | name、policy、plaintext，可选 requirement | 创建独立加密并公开发布任务，不自动补演示文本 |
-| abe_decrypt | ciphertextId，可选 requirement | 解密已有共享密文，不要求再次提供明文或策略 |
+| abe_encrypt | requirement、name、policy、plaintext | 普通加密请求默认使用；创建独立加密并公开发布任务，不自动补演示文本 |
+| abe_decrypt | requirement、ciphertextId | 解密已有共享密文，不要求再次提供明文或策略 |
 | abe_codegen_verify | requirement、policy、plaintext | 保留真实授权下的完整验证，不发布共享记录 |
 
 策略支持 ASCII 属性、AND、OR 和括号；模型需解释中文属性映射，不能将用户自述身份当作授权。不支持 NOT、数值比较或任意门限。

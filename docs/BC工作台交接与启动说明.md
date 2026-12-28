@@ -161,4 +161,6 @@ DSH 未登录工作台，创建的运行入口使用随机 UUID；首次登录�
 
 工作台中的加密发布改为先调用 A 的 `POST /internal/rag/extract-encryption`，由模型提取公开名称、用户原始文本和访问策略，再检查缺项并创建 B 待确认任务。不再要求固定的“加密文本+引号”写法；“描述是今日天气”也可作为公开名称。前端已有的补充说明会一并交给模型，只追问仍缺少的字段。文本和名称必须能逐字对应用户原话，发布模式不再填入默认 demo，也不采用模型推测的用户授权。发布前仍需用户确认。
 
-此次涉及 A 模块解析服务及内部接口、Node 网关；原 `/extract-policy`、普通问答、独立解密和完整验证接口保持兼容。不修改检索语料和数据库。部署时打包 A 依赖并更新 8080 的 D 集成服务，再重启 8090 网关；不需要重建向量库或重启 B/C/DSH。定向验证使用模拟模型响应：`mvn -pl module-a-rag -am test "-Dtest=EncryptionExtractionTest,RagInternalControllerAccessTest" "-Dsurefire.failIfNoSpecifiedTests=false"`；网关回归为 `node --test orchestrator/encryption-flow.test.mjs`。不调用真实付费模型；实际自然语言理解效果由用户在页面手动确认。
+普通加密请求现在默认创建“加密并发布”任务，不再要求出现“发布、共享、名称”等关键词，也不追问是否发布。例如“帮我加密123456，名字是测试，只有学生能解密”应进入独立加密发布解析；字段齐全后返回待确认任务。用户明确要求不发布或生成/运行完整验证代码时，继续走原有不发布的完整验证流程，该流程还会尝试解密；知识问答和已有密文解密不受默认发布规则影响。此次默认行为调整只需更新并重启 8090 网关，重建 abe-codegen 插件后重启 DSH，不需要修改数据库、重建向量库或重新打包 A/B/C/D。
+
+首次部署专用解析接口时，需打包 A 依赖并更新 8080 的 D 集成服务，再重启 8090 网关；已经部署该接口的环境，本次默认发布调整只按上一段更新网关和 DSH 即可。原 `/extract-policy`、普通问答、独立解密和完整验证接口保持兼容，不修改检索语料和数据库，不重建向量库。定向验证可使用模拟模型响应：`mvn -pl module-a-rag -am test "-Dtest=EncryptionExtractionTest,RagInternalControllerAccessTest" "-Dsurefire.failIfNoSpecifiedTests=false"`；网关回归为 `node --test orchestrator/encryption-flow.test.mjs`。这些命令不调用真实付费模型；本次默认发布调整未重新运行测试，实际自然语言理解效果由用户在页面手动确认。
