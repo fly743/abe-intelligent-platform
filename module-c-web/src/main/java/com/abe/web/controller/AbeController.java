@@ -7,6 +7,7 @@ import com.abe.web.service.HistoryService;
 import com.abe.web.service.OrchestrationService;
 import com.abe.web.service.RegistryService;
 import com.abe.web.service.RunStoreService;
+import com.abe.web.service.WorkbenchIdentity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -35,19 +36,21 @@ public class AbeController {
     private final BenchmarkService benchmarkService;
     private final HistoryService historyService;
     private final RunStoreService runStoreService;
+    private final WorkbenchIdentity identity;
 
     public AbeController(HealthService healthService,
                          OrchestrationService orchestrationService,
                          RegistryService registryService,
                          BenchmarkService benchmarkService,
                          HistoryService historyService,
-                         RunStoreService runStoreService) {
+                         RunStoreService runStoreService, WorkbenchIdentity identity) {
         this.healthService = healthService;
         this.orchestrationService = orchestrationService;
         this.registryService = registryService;
         this.benchmarkService = benchmarkService;
         this.historyService = historyService;
         this.runStoreService = runStoreService;
+        this.identity = identity;
     }
 
     /** 前端顶部状态灯、插件说明、模型策略和测评服务器配置。 */
@@ -61,6 +64,9 @@ public class AbeController {
     public Result<Map<String, Object>> dispatch(@RequestBody Map<String, Object> request,
                                                 @RequestHeader(value = "X-ABE-Plugin", required = false) String pluginOrigin) {
         Map<String, Object> safeRequest = request == null ? new LinkedHashMap<>() : new LinkedHashMap<>(request);
+        WorkbenchIdentity.User user = identity.creator();
+        safeRequest.remove("userId");
+        if (user != null) safeRequest.put("userId", user.username());
         if (pluginOrigin != null && !pluginOrigin.isBlank()) {
             safeRequest.put("_pluginOrigin", pluginOrigin.trim());
         }

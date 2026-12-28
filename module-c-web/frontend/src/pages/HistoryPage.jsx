@@ -48,7 +48,7 @@ export default function HistoryPage() {
   useEffect(() => { load() }, [])
 
   const clear = async () => {
-    if (!window.confirm('确认清空全部调用历史吗？此操作不可恢复。')) return
+    if (!window.confirm('确认清空当前账号的调用历史吗？此操作不可恢复。')) return
     try {
       await abeApi.clearHistory()
       setItems([])
@@ -63,7 +63,7 @@ export default function HistoryPage() {
     <div className="page-stack">
       <Card
         title="调用历史"
-        desc="记录最近 100 条经 C 后端统一入口的请求，便于回溯问题与整理测试材料。"
+        desc="仅显示当前账号的调用记录，其他账号无法查看。后端重启后记录清空。"
         extra={
           <div className="row-actions">
             <button type="button" className="ghost-btn" onClick={load} disabled={loading}>{loading ? '刷新中…' : '刷新'}</button>
@@ -97,6 +97,7 @@ export default function HistoryPage() {
                     <div className="policy-row"><span>时间 / 耗时</span><p>{selected.time || '—'} · {selected.durationMs ?? '—'} ms</p></div>
                     <div className="policy-row"><span>调用插件</span><p>{pluginLabel(selected)}</p></div>
                     <div className="policy-row"><span>调用用户</span><p>{selected.userId || '旧记录未保存用户'}</p></div>
+                    {selected.runId && <a href={`?page=home&runId=${encodeURIComponent(selected.runId)}`}>打开这段工作台对话 →</a>}
                   </div>
                   <JsonBlock data={selected} title="完整记录 JSON" />
                 </>

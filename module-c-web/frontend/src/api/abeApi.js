@@ -30,6 +30,7 @@ async function request(path, options = {}) {
     }
 
     if (!response.ok) {
+      if (response.status === 401) window.dispatchEvent(new Event('abe-session-expired'))
       throw new Error(data.message || data.msg || `请求失败：HTTP ${response.status}`)
     }
     return data

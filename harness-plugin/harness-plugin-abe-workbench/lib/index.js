@@ -118,26 +118,11 @@ function apply(ctx) {
         return formatDirectEntry();
       }
       if (existingRunId) {
-        let snapshot;
-        try {
-          const check = await fetch(`${base}/api/runs/${encodeURIComponent(existingRunId)}`, {
-            headers: { "X-ABE-Plugin": "abe-workbench" },
-            signal: AbortSignal.timeout(15e3)
-          });
-          snapshot = await check.json().catch(() => null);
-          if (!check.ok) throw new Error(`HTTP ${check.status}`);
-        } catch (error) {
-          const reason = error instanceof Error ? error.message : String(error);
-          throw new Error(`无法读取 runId=${existingRunId} 的运行快照：${reason}。请确认 C 模块 8088 已启动，且前序插件已写入同一个 runId。`);
-        }
-        const body2 = snapshot;
-        if (body2?.code && body2.code !== 200) {
-          throw new Error(`运行快照 ${existingRunId} 不存在或已过期：${body2.msg || "请由前序插件重新创建运行"}`);
-        }
-        const data2 = body2?.data?.result || {};
-        return `${formatResult(question, { ...data2, runId: existingRunId })}
+        if (!/^[A-Za-z0-9_-]{4,80}$/.test(existingRunId)) throw new Error("运行编号格式不正确");
+        const url = buildWorkbenchLink(existingRunId);
+        return `请登录工作台查看此会话：[打开 C 前端工作台继续操作](${url.toString()})。
 
-已复用前序插件的运行编号，未重复调用问答或代码生成接口。`;
+已复用前序运行编号，不重复调用业务接口；记录仅对绑定账号可见。`;
       }
       let response;
       try {

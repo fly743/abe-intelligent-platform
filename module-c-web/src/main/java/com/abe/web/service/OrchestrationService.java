@@ -56,7 +56,7 @@ public class OrchestrationService {
         this.runStoreService = runStoreService;
     }
 
-    /** 将首页需求转给网关；待确认任务只返回给当前请求，不进入公共历史。 */
+    /** 将首页需求转给网关；历史及待确认任务仅对所属账号可见。 */
     public Map<String, Object> dispatch(Map<String, Object> request) {
         long start = System.currentTimeMillis();
         if (request == null) {
@@ -68,8 +68,7 @@ public class OrchestrationService {
             return validationFailure(start, prompt, invalid, "input");
         }
         String origin = str(request.get("pluginOrigin"), str(request.get("_pluginOrigin"), "workbench-ui"));
-        String storedPrompt = Boolean.TRUE.equals(request.get("privateOperation"))
-                ? "ABE 加解密操作（原始文本不保存）" : TaskPrivacy.prompt(prompt);
+        String storedPrompt = prompt;
         String requestedRunId = str(request.get("runId"), "");
         Map<String, Object> run = requestedRunId.isBlank()
                 ? runStoreService.create(storedPrompt, origin)
@@ -186,7 +185,7 @@ public class OrchestrationService {
         result.put("runId", runId);
         result.put("workbenchUrl", buildWorkbenchUrl(runId));
         result.put("pluginOrigin", origin);
-        Map<String, Object> storedResult = storedPrompt.equals(prompt) ? result : TaskPrivacy.dispatch(result);
+        Map<String, Object> storedResult = result;
         runStoreService.saveDispatch(runId, storedPrompt, origin, storedResult, success, duration);
         // 所有请求都写入调用历史：包括带 codegen 待确认任务的联动请求（原先只记录无任务的概念问答）。
         Map<String, Object> storedRequest = new LinkedHashMap<>();

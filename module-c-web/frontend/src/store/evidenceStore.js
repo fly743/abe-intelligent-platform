@@ -8,14 +8,21 @@ import { normalizeExecution, percentile, redactSensitive } from '../lib/status.j
 
 const KEY = 'abe.integration.evidence.v1'
 const MAX_RECORDS = 200
+let evidenceUser = ''
+export function setEvidenceUser(username) { evidenceUser = username || '' }
+export function evidenceScopeKey(key) { return `${key}:${evidenceUser}` }
+function storageKey() { return evidenceScopeKey(KEY) }
+// 无法核对归属的旧版公共证据不再展示。
+try { localStorage.removeItem(KEY) } catch { /* ignore */ }
 
 export function readEvidence() {
+  if (!evidenceUser) return []
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) || '[]')
+    const raw = JSON.parse(localStorage.getItem(storageKey()) || '[]')
     if (!Array.isArray(raw)) return []
     const safe = redactSensitive(raw)
     if (JSON.stringify(safe) !== JSON.stringify(raw)) {
-      localStorage.setItem(KEY, JSON.stringify(safe))
+      localStorage.setItem(storageKey(), JSON.stringify(safe))
     }
     return safe
   } catch {
@@ -24,10 +31,11 @@ export function readEvidence() {
 }
 
 function appendEvidence(record) {
+  if (!evidenceUser) return
   try {
     const list = readEvidence()
     const safeRecord = redactSensitive({ ...record, at: new Date().toISOString() })
-    localStorage.setItem(KEY, JSON.stringify(list.concat(safeRecord).slice(-MAX_RECORDS)))
+    localStorage.setItem(storageKey(), JSON.stringify(list.concat(safeRecord).slice(-MAX_RECORDS)))
   } catch {
     /* 忽略隐私模式等写入失败 */
   }
@@ -35,7 +43,7 @@ function appendEvidence(record) {
 
 export function clearEvidence() {
   try {
-    localStorage.removeItem(KEY)
+    localStorage.removeItem(storageKey())
   } catch {
     /* ignore */
   }
@@ -51,7 +59,7 @@ export function recordWorkbenchEvidence({ requirement, data, execution, execErro
   const safeMessage = redactSensitive(String(ex?.message || execError || data?.codegen?.error || '')).slice(0, 500)
   const record = {
     kind: 'chat',
-    requirement: redactSensitive(String(requirement || '')).slice(0, 300),
+    requirement: task ? 'ABE 任务执行' : '知识问答',
     stage: data?.stage || '',
     routingFallback: data?.routingFallback || '',
     hasQa: typeof answer === 'string' && answer.trim().length > 0,

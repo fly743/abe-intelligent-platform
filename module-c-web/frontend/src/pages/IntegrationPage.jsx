@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { abeApi, extractAnswer } from '../api/abeApi.js'
 import { caApi } from '../api/caApi.js'
 import { Card, Badge, ResultBanner, EmptyState } from '../components/ui.jsx'
-import { clearEvidence, deriveCaseResults, readEvidence } from '../store/evidenceStore.js'
+import { clearEvidence, deriveCaseResults, readEvidence, evidenceScopeKey } from '../store/evidenceStore.js'
 import {
   classifyError, harnessStateOf, labelOf, normalizeExecution,
   percentile, PERFORMANCE_TARGETS, redactSensitive, stateOf
@@ -12,10 +12,11 @@ const CATEGORIES = ['功能测试', '性能测试', '安全测试', '典型场�
 const STATUS_OPTIONS = ['待执行', '通过', '失败', '阻塞']
 const TONE = { 通过: 'green', 失败: 'red', 阻塞: 'amber', 待执行: 'blue' }
 const STORAGE_KEY = 'abe.integration.record.v1'
+try { localStorage.removeItem(STORAGE_KEY) } catch { /* 不读取旧版公共备注 */ }
 
 function readSaved() {
   try {
-    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}')
+    const raw = JSON.parse(localStorage.getItem(evidenceScopeKey(STORAGE_KEY)) || '{}')
     return { status: raw.status || {}, notes: raw.notes || {} }
   } catch {
     return { status: {}, notes: {} }
@@ -197,7 +198,7 @@ export default function IntegrationPage({ status, onNavigate }) {
   // 状态与备注写入浏览器本地存储，刷新页面不丢；清空记录可重置。
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ status: statusMap, notes }))
+      localStorage.setItem(evidenceScopeKey(STORAGE_KEY), JSON.stringify({ status: statusMap, notes }))
     } catch { /* 忽略隐私模式等写入失败 */ }
   }, [statusMap, notes])
 

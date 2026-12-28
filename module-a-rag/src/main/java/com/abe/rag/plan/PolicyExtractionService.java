@@ -67,6 +67,23 @@ public class PolicyExtractionService {
             \n\n注意：上一次输出无法解析。本次必须只输出 JSON 对象本身，不要任何前后缀文字。
             """;
 
+    private static final String ENCRYPTION_PROMPT = SYSTEM_PROMPT + """
+
+            本次是独立加密并公开发布任务，以下规则覆盖前面的演示文本默认规则：
+            1. JSON 额外返回 name 字段，表示用户指定的公开名称。“描述是今日天气”也可表示名称。
+            2. plaintext 必须逐字提取用户明确提供的原始文本，保留标点和空白，不改写、翻译、概括。
+               不强制用户加引号。比如“帮我加密这段文本：今天是个好日子，只有A医院医生能看，描述是今日天气，
+               并发布到共享密文区”应提取 plaintext="今天是个好日子"、name="今日天气"、
+               policy="hospital_a AND role_doctor"。不要把访问条件、名称或发布指令并入 plaintext。
+            3. name 和 plaintext 必须直接来自用户原文；未提供、无法确定边界或有歧义时返回 null。
+               缺少文本时绝不能填 demo，缺少名称时也不能自行取名。
+            4. 需求可能包含多轮“补充说明”。结合上下文保留已提供的信息；明确修改时以最新补充为准。
+               后续单独提供的引号文本可以补充前文缺失的 plaintext，不要求再次重复完整指令。
+            5. policy 只表示谁可以解密，不表示当前用户已获授权。访问条件不明确或逻辑有歧义时返回 null。
+               A医院、医院A 都映射 hospital_a，医生映射 role_doctor，同时满足用 AND。
+            6. 只追问无法确定的字段，不要求用户重新提供已经明确给出的信息。
+            """;
+
     private final ChatClient chatClient;
     private final RagProperties properties;
     private final ObjectMapper mapper = new ObjectMapper();
@@ -118,12 +135,44 @@ public class PolicyExtractionService {
                 List.of(), explanation, elapsed);
     }
 
+    /** 加密发布专用解析：模型先理解自然表达，再检查缺项和原文一致性。 */
+    public EncryptionPlan extractEncryption(String requirement) {
+        long start = System.currentTimeMillis();
+        if (!StringUtils.hasText(requirement)) throw new IllegalArgumentException("requirement 不能为空");
+        ChatKeyValidator.check(properties.getChat().getApiKey());
+        ModelOutput output = callModel(requirement, false, ENCRYPTION_PROMPT);
+        if (output == null) output = callModel(requirement, true, ENCRYPTION_PROMPT);
+        if (output == null) throw new IllegalStateException("加密需求解析失败，请稍后重试，已有输入无需重新填写");
+
+        // 不采用模型编造/改写的名称和文本，更不能以默认 demo 替代用户输入。
+        String name = StringUtils.hasText(output.name()) && requirement.contains(output.name().trim())
+                ? output.name().trim() : null;
+        String plaintext = StringUtils.hasText(output.plaintext()) && requirement.contains(output.plaintext())
+                ? output.plaintext() : null;
+        String policy = StringUtils.hasText(output.policy()) ? output.policy().trim() : null;
+        if (policy != null && validatePolicy(policy) != null) policy = null;
+        List<String> questions = new ArrayList<>();
+        if (plaintext == null) questions.add("请补充需要加密的原始文本；如果文本与操作说明不容易区分，可以用引号标出文本范围。");
+        if (name == null) questions.add("这条共享资料叫什么名字？请给一个可以公开展示的名称。");
+        if (policy == null) questions.add("哪些人可以解密？请说明需要同时满足哪些条件，或满足其中任意条件即可。");
+        return new EncryptionPlan(requirement, name, plaintext, policy, List.of(), !questions.isEmpty(),
+                questions, "", System.currentTimeMillis() - start);
+    }
+
+    public record EncryptionPlan(String requirement, String name, String plaintext, String policy,
+                                 List<String> attributes, boolean needsClarification, List<String> questions,
+                                 String explanation, long latencyMs) { }
+
     private ModelOutput callModel(String requirement, boolean retry) {
+        return callModel(requirement, retry, SYSTEM_PROMPT);
+    }
+
+    private ModelOutput callModel(String requirement, boolean retry, String systemPrompt) {
         String user = (retry ? requirement + RETRY_SUFFIX : requirement);
         String raw;
         try {
             raw = chatClient.prompt()
-                    .system(SYSTEM_PROMPT)
+                    .system(systemPrompt)
                     .user(user)
                     .call()
                     .content();
@@ -135,13 +184,13 @@ public class PolicyExtractionService {
         }
         String json = extractJsonObject(raw);
         if (json == null) {
-            log.warn("模型输出不含 JSON：{}", raw.length() > 200 ? raw.substring(0, 200) + "..." : raw);
+            log.warn("模型输出不含可解析 JSON，长度={}", raw.length());
             return null;
         }
         try {
             return mapper.readValue(json, ModelOutput.class);
         } catch (Exception e) {
-            log.warn("JSON 解析失败：{}", e.getMessage());
+            log.warn("模型 JSON 解析失败，类型={}", e.getClass().getSimpleName());
             return null;
         }
     }
@@ -211,7 +260,7 @@ public class PolicyExtractionService {
 
     /** 模型输出结构；容忍多余字段。 */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record ModelOutput(String policy, List<String> attributes, String plaintext,
+    record ModelOutput(String policy, List<String> attributes, String plaintext, String name,
                        boolean needsClarification, List<String> questions, String explanation) {
     }
 }

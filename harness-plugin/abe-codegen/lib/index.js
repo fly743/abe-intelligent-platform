@@ -8331,7 +8331,7 @@ function apply(ctx) {
       safeguards
     ].join("\n"),
     parameters: {
-      requirement: { type: "string", description: "操作摘要及属性映射，不复述演示明文" },
+      requirement: { type: "string", required: true, description: "用户本轮原始问题，按原文保留，不改写成摘要；不包含密码或密钥" },
       name: { type: "string", required: true, description: "1 至 100 字符的公开名称，不包含敏感内容" },
       policy: { type: "string", required: true, description: "明确的访问策略，例如 teacher OR researcher" },
       plaintext: { type: "string", required: true, description: "用户明确指定的非敏感演示文本，1 至 4096 UTF-8 字节" }
@@ -8349,7 +8349,7 @@ function apply(ctx) {
       safeguards
     ].join("\n"),
     parameters: {
-      requirement: { type: "string", description: "简短的解密操作说明，不包含凭据" },
+      requirement: { type: "string", required: true, description: "用户本轮原始解密问题，按原文保留，不包含凭据" },
       ciphertextId: { type: "string", required: true, description: "共享区复制的完整 CT-UUID 密文 ID，不是任务编号或 runId" }
     },
     output,
@@ -8367,7 +8367,7 @@ function apply(ctx) {
       safeguards
     ].join("\n"),
     parameters: {
-      requirement: { type: "string", required: true, description: "操作摘要及属性映射，不复述演示明文" },
+      requirement: { type: "string", required: true, description: "用户本轮原始问题，按原文保留，不包含密码或密钥" },
       policy: { type: "string", required: true, description: "访问策略，如 dept_emergency AND role_doctor" },
       plaintext: { type: "string", required: true, description: "非敏感演示文本，未指定时使用 demo，不超过 4096 UTF-8 字节" }
     },

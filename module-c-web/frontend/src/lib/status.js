@@ -327,7 +327,7 @@ export function redactSensitive(value) {
   if (typeof value === 'string') {
     return value
       .replace(/sk-[A-Za-z0-9_-]{8,}/g, '[REDACTED]')
-      .replace(/(plaintext|recovered)\s*[:=]\s*[^\s,;"}]+/gi, '$1=[已脱敏]')
+      .replace(/(password|passwd|api_key|token|private_key|master_key)\s*[:=]\s*[^\s,;"}]+/gi, '$1=[已脱敏]')
   }
   return value
 }

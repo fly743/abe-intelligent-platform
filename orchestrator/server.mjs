@@ -58,6 +58,14 @@ async function extractPolicy(requirement) {
   })
 }
 
+/** 加密发布先由模型解析自然语言，缺项检查由解析服务及 B 任务接口共同完成。 */
+async function extractEncryption(requirement) {
+  return fetchJson(`${RAG}/internal/rag/extract-encryption`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ requirement }),
+  })
+}
+
 /** 8080：知识问答（POST，参数在 query string） */
 async function ask(question, topK = 5) {
   const url = `${RAG}/internal/rag/ask?q=${encodeURIComponent(question)}&topK=${topK}`
@@ -82,7 +90,7 @@ async function createCaTask(plan) {
         ...(type === 'ENCRYPT' ? { name: plan.name } : {}) }
   const task = await fetchJson(`${CODEGEN}/internal/ca/tasks`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(input),
+    body: JSON.stringify({ ...input, requirement: plan.requirement }),
   })
   return { task }
 }
@@ -144,21 +152,29 @@ async function orchestrate(requirement) {
     const ids = [...new Set(requirement.match(/CT-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi) || [])]
     if (ids.length !== 1) return clarify('请从共享密文区复制一个完整的 CT-UUID 密文 ID，再说明需要解密；无需提供明文、策略或属性。')
     try {
-      const codegen = await createCaTask({ type: 'DECRYPT', ciphertextId: 'CT-' + ids[0].slice(3) })
+      const codegen = await createCaTask({ requirement, type: 'DECRYPT', ciphertextId: 'CT-' + ids[0].slice(3) })
       return { stage: 'done', plan: { policy: codegen.task.policy }, codegen, qa: null, totalMs: Date.now() - startedAt }
     } catch (e) { return { stage: 'error', message: e.message, totalMs: Date.now() - startedAt } }
   }
 
-  // DSH 可直接使用结构化工具；工作台内的继续对话只在明确提供文本/名称时创建发布任务。
+  // 模型先提取名称、文本和访问条件，不在调用模型前用固定引号格式拦截用户。
   if (/加密|encrypt/i.test(requirement) && /发布|共享|名称|命名|名为|文本[“"：:]/.test(requirement)
-      && !/完整.{0,6}(验证|演示)/.test(requirement)) {
-    const title = requirement.match(/(?:名称(?:为|是)?|命名为|名为)\s*[:：]?\s*(?:[“"]([^”"]+)[”"]|(.+?)(?=[，,。；;\n]|只允许|仅允许|并发布|并共享|$))/)
-    const text = requirement.match(/(?:加密(?:文本|内容)?|文本(?:为|是)?|明文(?:为|是)?)\s*[:：]?\s*[“"]([\s\S]*?)[”"]/)
-    if (!title || !text) return clarify('请提供公开名称、用引号括起的演示文本和访问条件，例如：加密文本“演示数据”，名称为实验报告，只允许教师或研究人员解密，并发布到共享区。')
+      && !isPureKnowledgeIntent(requirement) && !/完整.{0,6}(验证|演示)/.test(requirement)) {
+    let plan
     try {
-      const plan = await extractPolicy(requirement)
-      if (plan.needsClarification || !plan.policy) return clarify('请明确哪些属性可以解密，并说明“并且/或者”的分组关系。')
-      const codegen = await createCaTask({ type: 'ENCRYPT', name: (title[1] || title[2]).trim(), policy: plan.policy, plaintext: text[1] })
+      plan = await extractEncryption(requirement)
+      if (!plan || typeof plan !== 'object' || Array.isArray(plan)) throw new Error('invalid extraction response')
+    } catch {
+      return { stage: 'error', message: '暂时无法解析加密需求，请稍后重试；无需调整成固定格式。', totalMs: Date.now() - startedAt }
+    }
+    const questions = []
+    if (typeof plan.plaintext !== 'string' || !plan.plaintext.trim() || !requirement.includes(plan.plaintext)) questions.push('需要加密的原始文本是什么？')
+    if (typeof plan.name !== 'string' || !plan.name.trim() || !requirement.includes(plan.name)) questions.push('这条共享资料叫什么名字？')
+    if (typeof plan.policy !== 'string' || !plan.policy.trim()) questions.push('哪些人可以解密这条资料？')
+    if (questions.length) return { stage: 'clarify', questions, qa: null, totalMs: Date.now() - startedAt }
+    if (plan.needsClarification) return clarify('访问条件还有歧义，请说明需要同时满足还是满足任意一项即可。')
+    try {
+      const codegen = await createCaTask({ requirement, type: 'ENCRYPT', name: plan.name, policy: plan.policy, plaintext: plan.plaintext })
       return { stage: 'done', plan: { policy: plan.policy }, codegen, qa: null, totalMs: Date.now() - startedAt }
     } catch { return { stage: 'error', message: '加密发布任务暂时无法创建，请检查名称、文本长度和访问条件，或稍后从 DSH 重试。', totalMs: Date.now() - startedAt } }
   }

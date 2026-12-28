@@ -1,12 +1,26 @@
+import { setEvidenceUser } from './evidenceStore.js'
 import { useSyncExternalStore } from 'react'
 import { redactSensitive } from '../lib/status.js'
-import { privateLatest, privateOperation } from '../lib/taskSummary.js'
 
 /**
  * 工作台会话的全局存储。
  * 目的：切换左侧导航页面时，对话和最近一次联动结果不会因为组件卸载而丢失；
- * 同时按用户名写入 localStorage，刷新页面也能恢复。
+ * 同时按用户名写入 sessionStorage，刷新页面也能恢复。
  */
+// 旧版持久缓存曾包含原始问答，升级后清除，避免在共用电脑上遗留。
+try {
+  for (const key of Object.keys(window.localStorage)) {
+    if (key.startsWith('abe-c-workbench-chat-')) window.localStorage.removeItem(key)
+  }
+} catch { /* 浏览器限制存储时仅使用内存 */ }
+
+function clearUserCache(username) {
+  try {
+    const prefix = `abe-c-workbench-chat-${username}-`
+    for (const key of Object.keys(window.sessionStorage)) if (key.startsWith(prefix)) window.sessionStorage.removeItem(key)
+  } catch { /* ignore */ }
+}
+
 let currentUser = 'default'
 let currentEntry = ''
 let generation = 0
@@ -25,11 +39,9 @@ function emit() {
 function persist() {
   if (!currentEntry) return
   try {
-    const saved = state.privateSession ? {
-      ...state, latest: privateLatest(state.latest), pendingRequirement: '',
-      messages: [{ id: 'private-summary', role: 'assistant', content: '此会话包含加解密操作，历史仅保存任务摘要；可重新确认任务查看当前授权下的结果。' }]
-    } : state
-    window.localStorage.setItem(storageKey(), JSON.stringify(saved))
+    const saved = JSON.stringify(redactSensitive(state))
+    window.sessionStorage.setItem(storageKey(), saved)
+    if (state.latest?.runId) window.sessionStorage.setItem(`abe-c-workbench-chat-${currentUser}-run:${state.latest.runId}`, saved)
   } catch {
     /* 存储不可用时静默忽略，不影响页面使用 */
   }
@@ -66,7 +78,7 @@ export function captureChatScope() {
 
 export function setChatState(updater) {
   const next = typeof updater === 'function' ? updater(state) : { ...state, ...updater }
-  // 写入全局状态与 localStorage 前再次脱敏，避免已有缓存或上游返回把明文/密钥留在浏览器。
+  // 写入全局状态与 sessionStorage 前再次脱敏，避免已有缓存或上游返回把明文/密钥留在浏览器。
   state = next.latest ? { ...next, latest: redactSensitive(next.latest) } : next
   emit()
   persist()
@@ -82,6 +94,8 @@ export function resetChat() {
 
 /** 登录用户变化时，读取该用户自己的会话缓存。 */
 export function loadChatForUser(username) {
+  setEvidenceUser(username)
+  if (currentUser !== (username || 'default')) clearUserCache(currentUser)
   generation += 1
   revealedText = null
   state = { messages: [], latest: null, pendingRequirement: '' }
@@ -99,16 +113,13 @@ export function loadChatForEntry(entry) {
   currentEntry = entry
   let restored = { messages: [], latest: null, pendingRequirement: '' }
   try {
-    const raw = currentEntry && window.localStorage.getItem(storageKey())
+    const raw = currentEntry && window.sessionStorage.getItem(storageKey())
     if (raw) {
       const parsed = JSON.parse(raw)
-      const privateSession = !!parsed.privateSession || !!parsed.latest?.codegen?.task
-        || (parsed.messages || []).some(message => privateOperation(message.content))
       restored = {
-        privateSession,
-        messages: privateSession ? [{ id: 'private-summary', role: 'assistant', content: '已载入加解密任务摘要，原始对话文本未保存。' }] : (Array.isArray(parsed.messages) ? parsed.messages : []),
-        latest: parsed.latest ? redactSensitive(privateSession ? privateLatest(parsed.latest) : parsed.latest) : null,
-        pendingRequirement: privateSession ? '' : parsed.pendingRequirement || ''
+        messages: Array.isArray(parsed.messages) ? redactSensitive(parsed.messages) : [],
+        latest: parsed.latest ? redactSensitive(parsed.latest) : null,
+        pendingRequirement: parsed.pendingRequirement || ''
       }
     }
   } catch {
@@ -116,7 +127,7 @@ export function loadChatForEntry(entry) {
   }
   state = restored
   emit()
-  // 若旧缓存包含明文/密钥，读取时脱敏后立即回写，避免继续留在 localStorage。
+  // 若旧缓存包含明文/密钥，读取时脱敏后立即回写，避免继续留在 sessionStorage。
   persist()
   return state
 }
@@ -125,7 +136,7 @@ export function clearChatForUser() {
   generation += 1
   revealedText = null
   try {
-    window.localStorage.removeItem(storageKey())
+    window.sessionStorage.removeItem(storageKey())
   } catch {
     /* ignore */
   }

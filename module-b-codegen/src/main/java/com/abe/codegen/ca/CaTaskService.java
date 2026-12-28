@@ -98,8 +98,9 @@ public class CaTaskService {
             }
             default -> throw invalid("不支持该任务类型，请回到 DSH 重新描述需求");
         }
-        // 视图只保留操作摘要和脱敏标记，避免原始需求中的演示明文被复制到对话快照。
-        var view = new View(UUID.randomUUID().toString(), summary, policy,
+        // 保留工具传入的真实需求；单独的明文字段仍使用脱敏标记。
+        var view = new View(UUID.randomUUID().toString(),
+                input.requirement() == null || input.requirement().isBlank() ? summary : input.requirement(), policy,
                 plaintext == null ? null : "[已脱敏]", Instant.now().plusSeconds(1800), type, name, ciphertextId);
         synchronized (this) {
             Instant now = Instant.now();

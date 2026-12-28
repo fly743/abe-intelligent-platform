@@ -3,7 +3,6 @@ package com.abe.web.service;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -31,7 +30,9 @@ public class RunStoreService {
             "token", "accesstoken", "access_token", "refreshtoken", "refresh_token",
             "keymaterial", "key_material", "sessionkey", "session_key"
     );
-    private static final SecureRandom RANDOM = new SecureRandom();
+    private final WorkbenchIdentity identity;
+
+    public RunStoreService(WorkbenchIdentity identity) { this.identity = identity; }
     private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     private final Map<String, Map<String, Object>> runs = new ConcurrentHashMap<>();
@@ -40,14 +41,16 @@ public class RunStoreService {
     @Value("${abe.runs.max-size:100}")
     private int maxSize;
 
-    public Map<String, Object> create(String prompt, String origin) {
+    public synchronized Map<String, Object> create(String prompt, String origin) {
+        WorkbenchIdentity.User user = identity.creator();
         String runId = newRunId();
         Map<String, Object> run = new LinkedHashMap<>();
         run.put("runId", runId);
+        if (user != null) run.put("_owner", user.id());
         run.put("createdAt", LocalDateTime.now().format(TIME_FORMAT));
         run.put("updatedAt", run.get("createdAt"));
         run.put("origin", origin == null || origin.isBlank() ? "unknown" : origin);
-        run.put("prompt", sanitizeString(TaskPrivacy.prompt(prompt == null ? "" : prompt)));
+        run.put("prompt", sanitizeString(prompt == null ? "" : prompt));
         run.put("status", "running");
         run.put("success", null);
         run.put("stage", "created");
@@ -58,55 +61,56 @@ public class RunStoreService {
         return snapshot(run);
     }
 
-    public Map<String, Object> ensure(String runId, String prompt, String origin) {
-        String safeId = safeRunId(runId);
-        if (safeId == null) {
-            return create(prompt, origin);
-        }
-        Map<String, Object> existing = runs.get(safeId);
-        if (existing != null) {
-            return snapshot(existing);
-        }
-        Map<String, Object> run = new LinkedHashMap<>();
-        run.put("runId", safeId);
-        run.put("createdAt", LocalDateTime.now().format(TIME_FORMAT));
-        run.put("updatedAt", run.get("createdAt"));
-        run.put("origin", origin == null || origin.isBlank() ? "unknown" : origin);
-        run.put("prompt", sanitizeString(TaskPrivacy.prompt(prompt == null ? "" : prompt)));
-        run.put("status", "running");
-        run.put("success", null);
-        run.put("stage", "created");
-        run.put("events", new ArrayList<Map<String, Object>>());
-        runs.put(safeId, run);
-        order.add(safeId);
-        trim();
-        return snapshot(run);
+    public synchronized Map<String, Object> ensure(String runId, String prompt, String origin) {
+        WorkbenchIdentity.User user = identity.creator();
+        Map<String, Object> existing = runs.get(runId == null ? "" : runId);
+        if (existing == null) throw unavailable();
+        authorize(existing, user);
+        return snapshot(existing);
+    }
+
+    private void authorize(Map<String, Object> run, WorkbenchIdentity.User user) {
+        Object owner = run.get("_owner");
+        if (owner == null && user != null) run.put("_owner", user.id());
+        else if (owner != null && (user == null || !owner.equals(user.id()))) throw unavailable();
+    }
+
+    private org.springframework.web.server.ResponseStatusException unavailable() {
+        return new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.NOT_FOUND, "运行记录不存在、已过期或不属于当前账号");
+    }
+
+    public synchronized boolean belongsTo(String runId, String userId) {
+        Map<String, Object> run = runs.get(runId == null ? "" : runId);
+        return run != null && userId.equals(run.get("_owner"));
     }
 
     /** 保存一次 dispatch 的完整结果，供工作台按 runId 载入会话并继续操作。 */
-    public Map<String, Object> saveDispatch(String runId, String prompt, String origin,
+    public synchronized Map<String, Object> saveDispatch(String runId, String prompt, String origin,
                                             Map<String, Object> result, boolean success, long durationMs) {
         Map<String, Object> existing = ensure(runId, prompt, origin);
         String safeId = String.valueOf(existing.get("runId"));
         Map<String, Object> run = runs.get(safeId);
-        if (run == null) {
-            run = new LinkedHashMap<>();
-            run.put("runId", safeId);
-            run.put("createdAt", LocalDateTime.now().format(TIME_FORMAT));
-            run.put("events", new ArrayList<Map<String, Object>>());
-            runs.put(safeId, run);
-            order.add(safeId);
-        }
+        if (run == null) throw unavailable();
         String now = LocalDateTime.now().format(TIME_FORMAT);
         run.put("updatedAt", now);
         run.put("origin", origin == null || origin.isBlank() ? "unknown" : origin);
-        run.put("prompt", sanitizeString(TaskPrivacy.prompt(prompt == null ? "" : prompt)));
+        run.put("prompt", sanitizeString(prompt == null ? "" : prompt));
         run.put("status", success ? "completed" : "failed");
         run.put("success", success);
         Object stage = result == null ? null : result.get("stage");
         run.put("stage", stage == null ? (success ? "completed" : "failed") : String.valueOf(stage));
         run.put("durationMs", durationMs);
-        run.put("result", sanitize(result));
+        Object safeResult = sanitize(result);
+        run.put("result", safeResult);
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> turns = new ArrayList<>((List<Map<String, Object>>) run.getOrDefault("turns", List.of()));
+        Map<String, Object> turn = new LinkedHashMap<>();
+        turn.put("prompt", sanitizeString(prompt == null ? "" : prompt));
+        turn.put("result", safeResult);
+        turns.add(turn);
+        if (turns.size() > 100) turns.remove(0);
+        run.put("turns", turns);
         appendEventInternal(run, "dispatch",
                 success ? "success" : "error",
                 success ? "多插件联动已完成并写入运行快照" : "多插件联动失败，已保留错误快照",
@@ -115,7 +119,7 @@ public class RunStoreService {
     }
 
     /** QA / codegen / workbench 插件可追加自己的阶段事件，同一个 runId 会汇总到同一份快照。 */
-    public Map<String, Object> appendEvent(String runId, String stage, String status, String detail, Object payload) {
+    public synchronized Map<String, Object> appendEvent(String runId, String stage, String status, String detail, Object payload) {
         Map<String, Object> existing = ensure(runId, "", "plugin");
         String safeId = String.valueOf(existing.get("runId"));
         Map<String, Object> run = runs.get(safeId);
@@ -126,26 +130,40 @@ public class RunStoreService {
         appendEventInternal(run, stage, status, detail, payloadMap);
         if (payloadMap instanceof Map<?, ?> map) {
             mergeResult(run, map);
+            if ("execution".equals(stage) && map.get("execution") instanceof Map<?, ?> execution) {
+                @SuppressWarnings("unchecked")
+                List<Map<String, Object>> turns = new ArrayList<>((List<Map<String, Object>>) run.getOrDefault("turns", List.of()));
+                // 重试同一任务只更新回执，避免刷新后重复展示。
+                turns.removeIf(turn -> turn.get("execution") instanceof Map<?, ?> old
+                        && java.util.Objects.equals(old.get("taskId"), execution.get("taskId")));
+                turns.add(Map.of("execution", TaskPrivacy.execution(execution)));
+                if (turns.size() > 100) turns.remove(0);
+                run.put("turns", turns);
+            }
         }
         run.put("updatedAt", LocalDateTime.now().format(TIME_FORMAT));
         return snapshot(run);
     }
 
-    public Map<String, Object> get(String runId) {
+    public synchronized Map<String, Object> get(String runId) {
+        WorkbenchIdentity.User user = identity.requireUser();
         String safeId = safeRunId(runId);
         if (safeId == null) {
             return null;
         }
         Map<String, Object> run = runs.get(safeId);
-        return run == null ? null : snapshot(run);
+        if (run == null) throw unavailable();
+        authorize(run, user);
+        return snapshot(run);
     }
 
-    public List<Map<String, Object>> list() {
+    public synchronized List<Map<String, Object>> list() {
+        String userId = identity.requireUser().id();
         List<Map<String, Object>> items = new ArrayList<>();
         synchronized (order) {
             for (int index = order.size() - 1; index >= 0; index--) {
                 Map<String, Object> run = runs.get(order.get(index));
-                if (run != null) {
+                if (run != null && userId.equals(run.get("_owner"))) {
                     items.add(summary(run));
                 }
             }
@@ -153,9 +171,13 @@ public class RunStoreService {
         return items;
     }
 
-    public void clear() {
-        runs.clear();
-        order.clear();
+    public synchronized void clear() {
+        String userId = identity.requireUser().id();
+        order.removeIf(id -> {
+            if (!belongsTo(id, userId)) return false;
+            runs.remove(id);
+            return true;
+        });
     }
 
     private void appendEventInternal(Map<String, Object> run, String stage, String status, String detail, Object payload) {
@@ -210,6 +232,7 @@ public class RunStoreService {
     private Map<String, Object> snapshot(Map<String, Object> run) {
         Map<String, Object> copy = new LinkedHashMap<>();
         for (Map.Entry<String, Object> entry : run.entrySet()) {
+            if (entry.getKey().startsWith("_")) continue;
             Object value = entry.getValue();
             if (value instanceof Map<?, ?> map) {
                 copy.put(entry.getKey(), new LinkedHashMap<>(map));
@@ -244,9 +267,7 @@ public class RunStoreService {
     }
 
     private String newRunId() {
-        String time = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss"));
-        int random = RANDOM.nextInt(900000) + 100000;
-        return "run-" + time + "-" + random;
+        return "run-" + java.util.UUID.randomUUID();
     }
 
     private String safeRunId(String runId) {
@@ -272,7 +293,7 @@ public class RunStoreService {
                 if ("execution".equals(key) && entry.getValue() instanceof Map<?, ?> execution) {
                     copy.put(key, TaskPrivacy.execution(execution));
                 } else if (List.of("prompt", "question", "requirement").contains(key) && entry.getValue() instanceof String text) {
-                    copy.put(key, sanitizeString(TaskPrivacy.prompt(text)));
+                    copy.put(key, sanitizeString(text));
                 } else if (SENSITIVE_KEYS.contains(key.toLowerCase(Locale.ROOT))) {
                     copy.put(key, REDACTED);
                 } else {
@@ -300,6 +321,6 @@ public class RunStoreService {
         }
         return text
                 .replaceAll("sk-[A-Za-z0-9_-]{8,}", "[REDACTED]")
-                .replaceAll("(?i)(plaintext|recovered)\\s*[:=]\\s*[^\\s,;\"}]+", "$1=" + REDACTED);
+                .replaceAll("(?i)(password|passwd|api_key|token|private_key|master_key)\\s*[:=]\\s*[^\\s,;\"}]+", "$1=" + REDACTED);
     }
 }

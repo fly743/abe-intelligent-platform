@@ -6,7 +6,7 @@ import { useChatState, setChatState, resetChat, loadChatForEntry, captureChatSco
 import { recordWorkbenchEvidence } from '../store/evidenceStore.js'
 import { classifyError, effectiveFeatureState, featureState, normalizeExecution, redactSensitive } from '../lib/status.js'
 import { flattenPolicyAttributes, parsePolicyTree } from '../lib/policyTree.js'
-import { taskType, taskLabel, privateOperation, operationSummary, executionSummary } from '../lib/taskSummary.js'
+import { taskType, taskLabel, privateOperation, operationSummary, executionSummary, assistantReply, executionReply } from '../lib/taskSummary.js'
 
 const EXAMPLES = [
   '什么是 ABE？它和传统对称加密、公钥加密有什么区别？',
@@ -189,9 +189,15 @@ export default function HomePage({ status, onNavigate }) {
       if (linkedTaskId && response.data.result?.codegen?.task?.id !== linkedTaskId) throw new Error('链接中的任务编号与运行记录不一致')
       const originalTask = response.data.result?.codegen?.task
       if (originalTask?.id) {
-        const verified = await caApi.task(originalTask.id)
-        const previous = cached.latest?.codegen?.task?.id === verified.id ? cached.latest.execution : null
-        response.data.result = { ...response.data.result, execution: previous || null, executionHistorical: !!previous, ...(previous ? { success: true } : {}), codegen: { ...response.data.result.codegen, task: verified } }
+        try {
+          const verified = await caApi.task(originalTask.id)
+          const previous = response.data.result.execution || (cached.latest?.codegen?.task?.id === verified.id ? cached.latest.execution : null)
+          response.data.result = { ...response.data.result, execution: previous || null, executionHistorical: !!previous, ...(previous ? { success: true } : {}), codegen: { ...response.data.result.codegen, task: verified } }
+        } catch (failure) {
+          if (failure.status === 401) throw failure
+          // 旧任务过期或 B 暂不可用时，仍可读取本人的问答并继续提问。
+          response.data.result = { ...response.data.result, taskUnavailable: true, taskLoadError: failure.message }
+        }
       }
       return response
     }) : caApi.task(linkedTaskId).then(task => {
@@ -210,17 +216,18 @@ export default function HomePage({ status, onNavigate }) {
         if (cancelled) return
         const snapshot = response.data ?? response
         setRunSnapshot(snapshot)
-        const result = snapshot.result || {}
+        const result = { ...(snapshot.result || {}), ...(snapshot.runId ? { runId: snapshot.runId } : {}) }
         const snapshotPrompt = operationSummary(snapshot.prompt || result.requirement || '')
-        const snapshotAnswer = result.qa?.answer
-          || result.plan?.explanation
-          || result.answer
-          || ''
         setChatState({
-          messages: [
+          messages: snapshot.turns?.length ? snapshot.turns.flatMap((turn, index) => turn.execution ? [
+            { id: `turn-execution-${index}`, role: 'assistant', content: executionReply(turn.execution), resultTaskId: turn.execution.taskId }
+          ] : [
+            { id: `turn-user-${index}`, role: 'user', content: turn.prompt || '（未记录原始需求）' },
+            { id: `turn-assistant-${index}`, role: 'assistant', content: assistantReply(turn.result) }
+          ]) : ((snapshot.runId && cached.latest?.runId === snapshot.runId) || (result.codegen?.task?.id && cached.latest?.codegen?.task?.id === result.codegen.task.id)) && cached.messages?.length ? cached.messages : [
             { id: 'entry-info', role: 'assistant', content: runId ? `已载入 Harness 工作台会话 **${runId}**。` : `已从 B 核对原任务 **${linkedTaskId}**，请在右侧确认任务类型后执行。` },
             { id: `run-user-${snapshot.runId}`, role: 'user', content: snapshotPrompt || '（未记录原始需求）' },
-            { id: `run-assistant-${snapshot.runId}`, role: 'assistant', content: snapshotAnswer || '本次运行没有文本问答结果，请在右侧查看访问策略、代码与验证结果。' }
+            { id: `run-assistant-${snapshot.runId}`, role: 'assistant', content: assistantReply(result) }
           ],
           privateSession: !!result.codegen?.task || privateOperation(snapshotPrompt),
           latest: result,
@@ -260,11 +267,13 @@ export default function HomePage({ status, onNavigate }) {
     }))
     setBusy('正在解析需求并调度插件…')
     const flowStart = Date.now()
+    let dispatchRunId = chat.latest?.runId
 
     try {
-      const response = await abeApi.dispatch({ prompt: requirement, plugin: 'auto', privateOperation: !!chat.privateSession || privateOperation(requirement) })
+      const response = await abeApi.dispatch({ prompt: requirement, plugin: 'auto', runId: chat.latest?.runId || undefined })
       if (!alive.current || !scopeIsCurrent()) return
       const data = response.data ?? response
+      dispatchRunId = data.runId || dispatchRunId
       if (data.runId) {
         const nextUrl = new URL(window.location.href)
         nextUrl.searchParams.set('page', 'home')
@@ -302,21 +311,14 @@ export default function HomePage({ status, onNavigate }) {
       })
 
       const enriched = redactSensitive({
-        ...(created ? { stage: data.stage, success: data.success, runId: data.runId, codegen: data.codegen, plan: { policy: created.policy } } : data),
+        ...data,
         requirement: operationSummary(requirement),
         execution,
         execError,
         execClassification,
         finishedAt: new Date().toLocaleString()
       })
-      let reply = created ? `已创建${taskLabel(created)}任务，请在右侧确认执行。` : answer
-      if (questions.length) {
-        reply = '还需要补充一些信息才能生成访问策略，请查看右侧问题后继续回复。'
-      } else if (!answer && !created?.id && !data.codegen?.error) {
-        reply = '本次请求已完成，但未解析到文本回答。请查看右侧联动结果。'
-      } else if (!reply) {
-        reply = '已生成访问策略和待执行任务，执行结果见右侧。'
-      }
+      const reply = assistantReply(data)
 
       setChatState((previous) => ({
         ...previous,
@@ -341,6 +343,7 @@ export default function HomePage({ status, onNavigate }) {
           message.id === assistantId ? { ...message, loading: false, failed: true, content: failureText } : message
         )),
         latest: redactSensitive({
+          runId: dispatchRunId,
           success: false,
           errorCode: classification.code,
           failureStage: classification.code,
@@ -380,6 +383,8 @@ export default function HomePage({ status, onNavigate }) {
         data: { success: true, codegen: { task: currentTask } }, execution: safeExecution,
         execError: '', dispatchMs: 0, execMs: Date.now() - execStart, totalMs: Date.now() - execStart })
       setChatState(previous => ({ ...previous,
+        messages: [...(previous.messages || []).filter(message => message.id !== `execution-${taskId}`),
+          { id: `execution-${taskId}`, role: 'assistant', content: executionReply(execution), resultTaskId: taskId }],
         latest: { ...(previous.latest || {}), execution: safeExecution, executionHistorical: false, execError: '', execClassification: null,
           success: true, message: '任务已完成，请分别查看业务结果与代码运行状态。' } }))
       const currentRunId = new URLSearchParams(window.location.search).get('runId')
@@ -452,7 +457,13 @@ export default function HomePage({ status, onNavigate }) {
           desc={hasEntry
             ? '已从 Harness 进入本次工作台会话；可以在页面内继续提问、提交需求、确认执行和查看完整结果。'
             : '可直接在 Harness 输入“打开工作台”获取纯入口链接，或先提问再点击带 runId 的链接。'}
-          extra={(runId || directEntry) ? <button type="button" className="ghost-btn" disabled={sending} onClick={() => { setRevealed(null); resetChat(); setPrompt(''); setRunSnapshot(null) }}>新对话</button> : null}
+          extra={(runId || directEntry) ? <button type="button" className="ghost-btn" disabled={sending} onClick={() => {
+            setRevealed(null); loadChatForEntry('workbench:direct'); resetChat(); setPrompt(''); setRunSnapshot(null)
+            setRunError(''); setEntryReady(true)
+            const url = new URL(window.location.href)
+            url.searchParams.delete('runId'); url.searchParams.delete('task'); url.searchParams.set('entry', 'workbench')
+            window.history.replaceState({}, '', url)
+          }}>新对话</button> : null}
         >
           <div className="flow-strip">
             {FLOW.map((step, index) => (
@@ -476,6 +487,7 @@ export default function HomePage({ status, onNavigate }) {
                   {message.loading
                     ? <Loading text={busy || '正在调度插件并等待运行结果...'} />
                     : <Markdown text={message.content} />}
+                  {message.resultTaskId && revealed?.taskId === message.resultTaskId && <pre className="json-block">{revealed.text}</pre>}
                 </div>
               </div>
             ))}
@@ -717,7 +729,8 @@ export default function HomePage({ status, onNavigate }) {
                     )}
                     {taskType(task) === 'ENCRYPT' && <ResultBanner tone="warn" title="确认公开发布"
                       desc="执行后，名称、发布者、策略和密文 ID 对所有登录用户可见，请确认名称没有敏感内容。" />}
-                    <button type="button" className="primary-btn" disabled={!canOperate || sending || !codegenEnabled || !['ENCRYPT', 'DECRYPT', 'VERIFY'].includes(taskType(task))} onClick={() => executeTask(task.id)}>
+                    {latest.taskUnavailable && <p className="muted-text">原任务暂不可执行：{latest.taskLoadError}。可以继续提问或重新创建任务。</p>}
+                    <button type="button" className="primary-btn" disabled={!canOperate || sending || !codegenEnabled || latest.taskUnavailable || !['ENCRYPT', 'DECRYPT', 'VERIFY'].includes(taskType(task))} onClick={() => executeTask(task.id)}>
                       {sending ? '正在执行…' : execution ? (taskType(task) === 'ENCRYPT' ? '查看原发布结果' : taskType(task) === 'DECRYPT' ? '按当前授权重试解密' : '重新读取验证结果') : `${latest.execError ? '重试：' : '确认：'}${taskLabel(task)}`}
                     </button>
                     <p className="muted-text">执行 DSH 创建的同一任务，不会因重试重复发布。授权获批后，可重试未过期的解密任务。</p>

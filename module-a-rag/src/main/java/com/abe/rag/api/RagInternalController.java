@@ -107,6 +107,12 @@ public class RagInternalController {
         return policyExtractionService.extract(request.requirement());
     }
 
+    /** 独立加密发布：不使用演示默认值，返回模型提取的名称、原始文本和策略。 */
+    @PostMapping("/extract-encryption")
+    public PolicyExtractionService.EncryptionPlan extractEncryption(@RequestBody ExtractPolicyRequest request) {
+        return policyExtractionService.extractEncryption(request.requirement());
+    }
+
     /** 需求解析请求体。 */
     public record ExtractPolicyRequest(String requirement) {
     }
