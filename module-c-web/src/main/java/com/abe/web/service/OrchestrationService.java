@@ -68,10 +68,12 @@ public class OrchestrationService {
             return validationFailure(start, prompt, invalid, "input");
         }
         String origin = str(request.get("pluginOrigin"), str(request.get("_pluginOrigin"), "workbench-ui"));
+        String storedPrompt = Boolean.TRUE.equals(request.get("privateOperation"))
+                ? "ABE 加解密操作（原始文本不保存）" : TaskPrivacy.prompt(prompt);
         String requestedRunId = str(request.get("runId"), "");
         Map<String, Object> run = requestedRunId.isBlank()
-                ? runStoreService.create(prompt, origin)
-                : runStoreService.ensure(requestedRunId, prompt, origin);
+                ? runStoreService.create(storedPrompt, origin)
+                : runStoreService.ensure(requestedRunId, storedPrompt, origin);
         String runId = String.valueOf(run.get("runId"));
         request.put("prompt", prompt);
         request.put("question", prompt);
@@ -165,7 +167,7 @@ public class OrchestrationService {
         }
 
         List<Map<String, Object>> timeline = new ArrayList<>();
-        timeline.add(step("接收自然语言需求", "success", prompt));
+        timeline.add(step("接收自然语言需求", "success", storedPrompt));
         timeline.add(step("调用 8090 编排网关", transportOk ? "success" : "error", gatewayUrl + orchestratePath));
         if (!transportOk) {
             timeline.add(step("网关连接失败", "error", "请确认 orchestrator 已启动，且 8090 端口未被占用"));
@@ -184,9 +186,15 @@ public class OrchestrationService {
         result.put("runId", runId);
         result.put("workbenchUrl", buildWorkbenchUrl(runId));
         result.put("pluginOrigin", origin);
-        runStoreService.saveDispatch(runId, prompt, origin, result, success, duration);
+        Map<String, Object> storedResult = storedPrompt.equals(prompt) ? result : TaskPrivacy.dispatch(result);
+        runStoreService.saveDispatch(runId, storedPrompt, origin, storedResult, success, duration);
         // 所有请求都写入调用历史：包括带 codegen 待确认任务的联动请求（原先只记录无任务的概念问答）。
-        historyService.save(request, result, duration, success);
+        Map<String, Object> storedRequest = new LinkedHashMap<>();
+        storedRequest.put("prompt", storedPrompt);
+        for (String field : List.of("plugin", "model", "userId")) {
+            if (request.get(field) != null) storedRequest.put(field, request.get(field));
+        }
+        historyService.save(storedRequest, storedResult, duration, success);
         return result;
     }
 

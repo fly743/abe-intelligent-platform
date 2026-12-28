@@ -47,7 +47,7 @@ var __privateGet = (obj, member, getter) => (__accessCheck(obj, member, "read fr
 var __privateSet = (obj, member, value, setter) => (__accessCheck(obj, member, "write to private field"), setter ? setter.call(obj, value) : member.set(obj, value), value);
 var __privateMethod = (obj, member, method) => (__accessCheck(obj, member, "access private method"), method);
 
-// ../ABE-Project/deepseek-harness/vendor/cosmokit/src/misc.ts
+// vendor/cosmokit/src/misc.ts
 function isNullable(value) {
   return value === null || value === void 0;
 }
@@ -72,7 +72,7 @@ function defineProperty(object, key, value) {
   return Object.defineProperty(object, key, { writable: true, value, enumerable: false });
 }
 
-// ../ABE-Project/deepseek-harness/vendor/cosmokit/src/volatile.ts
+// vendor/cosmokit/src/volatile.ts
 var write = /* @__PURE__ */ Symbol.for("cosmokit.volatile.write");
 function snapshot(value, ancestors = /* @__PURE__ */ new Set()) {
   if (typeof value === "function") throw new TypeError("volatile config cannot contain functions");
@@ -102,7 +102,7 @@ function isVolatile(value) {
   return typeof value === "object" && value !== null && write in value;
 }
 
-// ../ABE-Project/deepseek-harness/vendor/cosmokit/src/types.ts
+// vendor/cosmokit/src/types.ts
 function is(type, value) {
   if (arguments.length === 1) return (value2) => is(type, value2);
   return type in globalThis && value instanceof globalThis[type] || Object.prototype.toString.call(value).slice(8, -1) === type;
@@ -226,9 +226,9 @@ function deepEqual(a, b, strict) {
   return compare(a, b);
 }
 
-// ../ABE-Project/deepseek-harness/vendor/cosmokit/src/string.ts
+// vendor/cosmokit/src/string.ts
 function tokenize(source, delimiters, delimiter) {
-  const output = [];
+  const output2 = [];
   let state = 0 /* DELIM */;
   for (let i = 0; i < source.length; i++) {
     const code = source.charCodeAt(i);
@@ -236,36 +236,36 @@ function tokenize(source, delimiters, delimiter) {
       if (state === 1 /* UPPER */) {
         const next = source.charCodeAt(i + 1);
         if (next >= 97 && next <= 122) {
-          output.push(delimiter);
+          output2.push(delimiter);
         }
-        output.push(code + 32);
+        output2.push(code + 32);
       } else {
         if (state !== 0 /* DELIM */) {
-          output.push(delimiter);
+          output2.push(delimiter);
         }
-        output.push(code + 32);
+        output2.push(code + 32);
       }
       state = 1 /* UPPER */;
     } else if (code >= 97 && code <= 122) {
-      output.push(code);
+      output2.push(code);
       state = 2 /* LOWER */;
     } else if (delimiters.includes(code)) {
       if (state !== 0 /* DELIM */) {
-        output.push(delimiter);
+        output2.push(delimiter);
       }
       state = 0 /* DELIM */;
     } else {
-      output.push(code);
+      output2.push(code);
     }
   }
-  return String.fromCharCode(...output);
+  return String.fromCharCode(...output2);
 }
 function paramCase(source) {
   return tokenize(source, [45, 95], 45);
 }
 var hyphenate = paramCase;
 
-// ../ABE-Project/deepseek-harness/vendor/cosmokit/src/time.ts
+// vendor/cosmokit/src/time.ts
 var Time;
 ((Time2) => {
   Time2.millisecond = 1;
@@ -345,7 +345,7 @@ var Time;
   Time2.template = template;
 })(Time || (Time = {}));
 
-// ../ABE-Project/deepseek-harness/vendor/cordis/src/utils.ts
+// vendor/cordis/src/utils.ts
 var DisposableList = class {
   sn = 0;
   map = /* @__PURE__ */ new Map();
@@ -570,7 +570,7 @@ function buildOuterStack(offset = 0) {
   return () => outerError.stack.split("\n").slice(3 + offset);
 }
 
-// ../ABE-Project/deepseek-harness/vendor/cordis/src/events.ts
+// vendor/cordis/src/events.ts
 function isBailed(value) {
   return value !== null && value !== false && value !== void 0;
 }
@@ -748,7 +748,7 @@ var EventsService = class {
   }
 };
 
-// ../ABE-Project/deepseek-harness/vendor/cordis/src/logger.ts
+// vendor/cordis/src/logger.ts
 var defaultFormatters = {
   s: (value) => String(value),
   d: (value) => Math.trunc(Number(value)),
@@ -988,7 +988,7 @@ var LoggerService = class _LoggerService {
   }
 };
 
-// ../ABE-Project/deepseek-harness/vendor/cordis/src/fiber.ts
+// vendor/cordis/src/fiber.ts
 var kValidationError = /* @__PURE__ */ Symbol.for("ValidationError");
 var ValidationError = class extends TypeError {
   name = "ValidationError";
@@ -1542,7 +1542,7 @@ var Fiber = class {
   }
 };
 
-// ../ABE-Project/deepseek-harness/vendor/cordis/src/reflect.ts
+// vendor/cordis/src/reflect.ts
 function enhanceError(error) {
   const lines = error.stack.split("\n");
   lines.splice(0, 2, `Error: ${error.message}`);
@@ -1819,7 +1819,7 @@ var ReflectService = class {
   }
 };
 
-// ../ABE-Project/deepseek-harness/vendor/cordis/src/registry.ts
+// vendor/cordis/src/registry.ts
 function isApplicable(object) {
   return object && typeof object === "object" && typeof object.apply === "function";
 }
@@ -1998,7 +1998,7 @@ var RegistryService = class {
   }
 };
 
-// ../ABE-Project/deepseek-harness/vendor/cordis/src/context.ts
+// vendor/cordis/src/context.ts
 var Context = class _Context {
   /** Symbol key under which a disposer exposes its {@link EffectMeta} diagnostics tree. */
   static effect = symbols.effect;
@@ -2084,7 +2084,7 @@ var Context = class _Context {
   }
 };
 
-// ../ABE-Project/deepseek-harness/vendor/cordis/src/service.ts
+// vendor/cordis/src/service.ts
 var Service = class _Service {
   /**
    * Register this instance as `name` in the current context.
@@ -2182,7 +2182,7 @@ var Service = class _Service {
   }
 };
 
-// ../ABE-Project/deepseek-harness/vendor/schemastery/src/index.ts
+// vendor/schemastery/src/index.ts
 var kSchema = /* @__PURE__ */ Symbol.for("schemastery");
 var kValidationError2 = /* @__PURE__ */ Symbol.for("ValidationError");
 globalThis.__schemastery_index__ ??= 0;
@@ -2857,7 +2857,7 @@ defineMethod("intersect", ["list"], ({ list }) => {
 defineMethod("transform", ["inner", "callback", "preserve"], ({ inner }, isInner) => inner.toString(isInner));
 var src_default = Schema;
 
-// ../ABE-Project/deepseek-harness/packages/core/scope/src/store.ts
+// packages/core/scope/src/store.ts
 var NamedEntries = class {
   constructor(duplicateError) {
     this.duplicateError = duplicateError;
@@ -3056,7 +3056,7 @@ var ScopedLayers = class {
   }
 };
 
-// ../ABE-Project/deepseek-harness/packages/core/scope/src/index.ts
+// packages/core/scope/src/index.ts
 var kScope = /* @__PURE__ */ Symbol("dsh.scope");
 var carrierKeys = /* @__PURE__ */ new WeakMap();
 var scopeParents = /* @__PURE__ */ new WeakMap();
@@ -3085,7 +3085,7 @@ function scopeTarget(base2, key) {
   return carrier;
 }
 
-// ../ABE-Project/deepseek-harness/packages/typert/protocol/src/remote-error.ts
+// packages/typert/protocol/src/remote-error.ts
 var RemoteError = class extends Error {
   /**
    * @param code - stable failure code declared in {@link RemoteErrorDetailsMap}.
@@ -3105,7 +3105,7 @@ var RemoteError = class extends Error {
   isDSHRemoteError = true;
 };
 
-// ../ABE-Project/deepseek-harness/packages/typert/protocol/src/index.ts
+// packages/typert/protocol/src/index.ts
 var TYPERT_REMOTE_SEGMENT_PATTERN = /^[A-Za-z0-9_$.-]+$/;
 function isTypertRemoteSegment(value) {
   return value !== "." && value !== ".." && TYPERT_REMOTE_SEGMENT_PATTERN.test(value);
@@ -3245,7 +3245,7 @@ function validateName(subject, value) {
   }
 }
 
-// ../ABE-Project/deepseek-harness/packages/util/values/src/partial-json.ts
+// packages/util/values/src/partial-json.ts
 var SIMPLE_ESCAPES = {
   '"': '"',
   "\\": "\\",
@@ -3868,7 +3868,7 @@ var PartialArguments = class _PartialArguments {
   }
 };
 
-// ../ABE-Project/deepseek-harness/packages/util/values/src/index.ts
+// packages/util/values/src/index.ts
 function assertNever(value, context) {
   const rendered = JSON.stringify(value) ?? String(value);
   throw new Error(`unreachable variant${context ? ` in ${context}` : ""}: ${rendered}`);
@@ -4022,7 +4022,7 @@ function deepFreeze(value) {
   return value;
 }
 
-// ../ABE-Project/deepseek-harness/packages/util/crypto/src/index.ts
+// packages/util/crypto/src/index.ts
 function randomUUID() {
   const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
   const hex = Array.from(bytes, (byte, index) => {
@@ -4032,12 +4032,12 @@ function randomUUID() {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-// ../ABE-Project/deepseek-harness/packages/util/brand/src/index.ts
+// packages/util/brand/src/index.ts
 function brandString(value) {
   return value;
 }
 
-// ../ABE-Project/deepseek-harness/packages/llm/llm/src/message.ts
+// packages/llm/llm/src/message.ts
 function freezeMessage(message) {
   return deepFreeze(structuredClone(message));
 }
@@ -4054,10 +4054,10 @@ function createUserMessage(input) {
   });
 }
 
-// ../ABE-Project/deepseek-harness/packages/util/timeout/src/index.ts
+// packages/util/timeout/src/index.ts
 var MAX_TIMER_DELAY_MS = 2147483647;
 
-// ../ABE-Project/deepseek-harness/packages/llm/llm/src/error.ts
+// packages/llm/llm/src/error.ts
 var HarnessError = class extends Error {
   /** Stable machine-routable failure class (e.g. `RATE_LIMIT`); route on this, never by parsing `message`. */
   code;
@@ -4081,7 +4081,7 @@ var EXCEEDS_MODEL_CONTEXT = new RegExp(
   "i"
 );
 
-// ../ABE-Project/deepseek-harness/packages/llm/llm/src/retry-policy.ts
+// packages/llm/llm/src/retry-policy.ts
 var DEFAULT_MAX_RETRIES = 5;
 var DEFAULT_INITIAL_DELAY_MS = 500;
 var DEFAULT_MAX_DELAY_MS = 1e4;
@@ -4193,14 +4193,14 @@ function resolveRetryPolicy(config, path) {
   }
 }
 
-// ../ABE-Project/deepseek-harness/packages/llm/llm/src/call-config.ts
+// packages/llm/llm/src/call-config.ts
 function callConfigEquals(a, b) {
   if (a.provider !== b.provider || a.model !== b.model || a.reasoningEffort !== b.reasoningEffort || a.temperature !== b.temperature || a.maxTokens !== b.maxTokens) return false;
   if (a.stop === void 0 || b.stop === void 0) return a.stop === b.stop;
   return a.stop.length === b.stop.length && a.stop.every((s, i) => s === b.stop?.[i]);
 }
 
-// ../ABE-Project/deepseek-harness/packages/llm/llm/src/adapter-failure.ts
+// packages/llm/llm/src/adapter-failure.ts
 function normalizeLlmFailure(value) {
   const error = value instanceof Error ? value : new HarnessError(thrownMessage(value), "UNKNOWN", { cause: value });
   const carried = ownFailureSnapshot(error);
@@ -4269,7 +4269,7 @@ function harnessErrorCode(error) {
   return error instanceof HarnessError ? error.code : "UNKNOWN";
 }
 
-// ../ABE-Project/deepseek-harness/packages/llm/llm/src/content.ts
+// packages/llm/llm/src/content.ts
 function quoted(value) {
   return JSON.stringify(value);
 }
@@ -4412,11 +4412,11 @@ function projectToolUpdates(messages, tools, toolUpdate, history) {
   };
 }
 
-// ../ABE-Project/deepseek-harness/packages/llm/llm/src/attribution.ts
+// packages/llm/llm/src/attribution.ts
 import { createRequire } from "node:module";
 var { version } = createRequire(import.meta.url)("../package.json");
 
-// ../ABE-Project/deepseek-harness/packages/llm/llm/src/index.ts
+// packages/llm/llm/src/index.ts
 var LlmError = class extends HarnessError {
   /** Serializable facts retained beside this live Error. */
   failure;
@@ -5119,7 +5119,63 @@ function detachDirectoryEntry(entry) {
   };
 }
 
-// ../ABE-Project/deepseek-harness/packages/core/tools/src/json-schema.ts
+// packages/sandbox/sandbox/src/escalation.ts
+var WIDER_MODES = {
+  "read-only": ["workspace-write", "danger-full-access"],
+  "workspace-write": ["danger-full-access"]
+};
+var ESCALATION_TARGETS = ["workspace-write", "danger-full-access"];
+function validateEscalationArgs(sandboxPermissions, justification) {
+  if (sandboxPermissions !== void 0 && justification === void 0) {
+    throw new Error("invalid escalation: sandbox_permissions requires a justification");
+  }
+  if (justification !== void 0 && sandboxPermissions === void 0) {
+    throw new Error("invalid escalation: justification is only valid together with sandbox_permissions");
+  }
+  if (justification !== void 0 && justification.trim().length === 0) {
+    throw new Error("invalid justification: expected a non-empty sentence");
+  }
+}
+async function approveEscalation(request, approval) {
+  const { requestedMode: mode, effectiveMode, justification, subject } = request;
+  if (mode === effectiveMode) return effectiveMode;
+  if (!(WIDER_MODES[effectiveMode] ?? []).includes(mode)) {
+    throw new Error(`sandbox escalation to "${mode}" is not strictly wider than this call's current "${effectiveMode}" mode`);
+  }
+  if (approval.approver === void 0) {
+    throw new Error(`sandbox escalation to "${mode}" requires approval, but no approval service is composed`);
+  }
+  if (approval.agent === void 0) {
+    throw new Error(`sandbox escalation to "${mode}" requires approval, but the call has no agent to route it through`);
+  }
+  const outcome = await approval.approver.request({
+    agent: approval.agent,
+    toolName: approval.toolName,
+    callId: approval.callId,
+    reason: `escalate sandbox to ${mode}: ${justification}`,
+    displayReason: {
+      en: `Allow this operation with ${mode} permissions: ${justification}`,
+      zh: `允许本次操作使用 ${mode} 权限：${justification}`
+    },
+    ...approval.signal ? { signal: approval.signal } : {}
+  });
+  switch (outcome) {
+    // The schema enum already pinned `mode` to the closed target vocabulary;
+    // the check above proved it is strictly wider.
+    case "allowed-once":
+      return mode;
+    case "rejected":
+      throw new Error(`the user rejected escalating this ${subject} to "${mode}"; it stays denied, so stop and explain instead of working around it`);
+    case "cancelled":
+      throw new Error(`approval for escalating to "${mode}" was cancelled`);
+    case "unavailable":
+      throw new Error(`sandbox escalation to "${mode}" requires approval, but no approval channel is available`);
+    default:
+      return assertNever(outcome, "EscalationOutcome");
+  }
+}
+
+// packages/core/tools/lib/index.js
 var JsonSchemaError = class extends HarnessError {
   /** Individual schema violations in walk order. */
   violations;
@@ -5139,11 +5195,23 @@ var CONSTRAINT_KEYWORDS = /* @__PURE__ */ new Set([
   "enum",
   "const"
 ]);
-var ANNOTATION_KEYWORDS = /* @__PURE__ */ new Set(["description", "title", "default", "examples"]);
-var SCHEMA_TYPES = ["object", "array", "string", "number", "integer", "boolean", "null"];
+var ANNOTATION_KEYWORDS = /* @__PURE__ */ new Set([
+  "description",
+  "title",
+  "default",
+  "examples"
+]);
+var SCHEMA_TYPES = [
+  "object",
+  "array",
+  "string",
+  "number",
+  "integer",
+  "boolean",
+  "null"
+];
 function hasIntrinsicConstructor2(prototype, name2) {
-  const descriptor = Object.getOwnPropertyDescriptor(prototype, "constructor");
-  const constructor = descriptor?.value;
+  const constructor = Object.getOwnPropertyDescriptor(prototype, "constructor")?.value;
   if (typeof constructor !== "function") return false;
   try {
     return constructor.name === name2 && constructor.prototype === prototype && Function.prototype.toString.call(constructor) === `function ${name2}() { [native code] }`;
@@ -5183,9 +5251,7 @@ function isPlainJsonArray(value) {
   if (!Array.isArray(value)) return false;
   try {
     if (!hasPlainArrayPrototype2(value) || Reflect.ownKeys(value).length !== value.length + 1) return false;
-    for (let index = 0; index < value.length; index++) {
-      if (!Object.hasOwn(value, index)) return false;
-    }
+    for (let index = 0; index < value.length; index++) if (!Object.hasOwn(value, index)) return false;
     return true;
   } catch {
     return false;
@@ -5211,35 +5277,37 @@ function scalarMatches(type, value) {
       return assertNever(type, "JsonSchemaType");
   }
 }
-var ONE_OF_SIBLING_KEYWORDS = ["properties", "required", "additionalProperties", "items", "enum", "const"];
+var ONE_OF_SIBLING_KEYWORDS = [
+  "properties",
+  "required",
+  "additionalProperties",
+  "items",
+  "enum",
+  "const"
+];
 function checkObjectSchemaTail(node, path, properties, violations) {
   const hasRequired = Object.hasOwn(node, "required");
   const required = hasRequired ? node.required : void 0;
-  if (hasRequired) {
-    if (!isPlainJsonArray(required) || required.some((entry) => typeof entry !== "string")) {
-      violations.push(`${path}.required must be an array of strings`);
-    } else {
-      const declared = isJsonSchemaRecord(properties) ? properties : {};
-      for (const key of required) {
-        if (!Object.hasOwn(declared, key)) violations.push(`${path}.required names "${key}" which is not in properties`);
-      }
-    }
+  if (hasRequired) if (!isPlainJsonArray(required) || required.some((entry) => typeof entry !== "string")) violations.push(`${path}.required must be an array of strings`);
+  else {
+    const declared = isJsonSchemaRecord(properties) ? properties : {};
+    for (const key of required) if (!Object.hasOwn(declared, key)) violations.push(`${path}.required names "${key}" which is not in properties`);
   }
-  if (Object.hasOwn(node, "additionalProperties") && typeof node.additionalProperties !== "boolean") {
-    violations.push(`${path}.additionalProperties must be a boolean`);
-  }
+  if (Object.hasOwn(node, "additionalProperties") && typeof node.additionalProperties !== "boolean") violations.push(`${path}.additionalProperties must be a boolean`);
 }
 function checkSchemaNode(root, rootPath, violations, seen) {
-  const tasks = [{ kind: "enter", node: root, path: rootPath }];
+  const tasks = [{
+    kind: "enter",
+    node: root,
+    path: rootPath
+  }];
   for (let task = tasks.pop(); task !== void 0; task = tasks.pop()) {
     if (task.kind === "leave") {
       seen.delete(task.node);
       continue;
     }
     if (task.kind === "one-of-tail") {
-      for (const key of ONE_OF_SIBLING_KEYWORDS) {
-        if (Object.hasOwn(task.node, key)) violations.push(`${task.path}.${key} is not supported beside oneOf`);
-      }
+      for (const key of ONE_OF_SIBLING_KEYWORDS) if (Object.hasOwn(task.node, key)) violations.push(`${task.path}.${key} is not supported beside oneOf`);
       continue;
     }
     if (task.kind === "object-tail") {
@@ -5256,7 +5324,10 @@ function checkSchemaNode(root, rootPath, violations, seen) {
       continue;
     }
     seen.add(node);
-    tasks.push({ kind: "leave", node });
+    tasks.push({
+      kind: "leave",
+      node
+    });
     for (const key of Object.keys(node)) {
       if (CONSTRAINT_KEYWORDS.has(key)) continue;
       if (ANNOTATION_KEYWORDS.has(key)) {
@@ -5269,12 +5340,8 @@ function checkSchemaNode(root, rootPath, violations, seen) {
       }
       violations.push(`${path}.${key} is not a supported keyword (subset: type/oneOf/properties/required/additionalProperties/items/enum/const + annotations)`);
     }
-    if (Object.hasOwn(node, "description") && typeof node.description !== "string") {
-      violations.push(`${path}.description must be a string`);
-    }
-    if (Object.hasOwn(node, "title") && typeof node.title !== "string") {
-      violations.push(`${path}.title must be a string`);
-    }
+    if (Object.hasOwn(node, "description") && typeof node.description !== "string") violations.push(`${path}.description must be a string`);
+    if (Object.hasOwn(node, "title") && typeof node.title !== "string") violations.push(`${path}.title must be a string`);
     const hasType = Object.hasOwn(node, "type");
     const hasOneOf = Object.hasOwn(node, "oneOf");
     if (hasType && hasOneOf) {
@@ -5282,21 +5349,22 @@ function checkSchemaNode(root, rootPath, violations, seen) {
       continue;
     }
     if (!hasType && !hasOneOf) {
-      for (const key of ONE_OF_SIBLING_KEYWORDS) {
-        if (Object.hasOwn(node, key)) violations.push(`${path}.${key} requires type or oneOf`);
-      }
+      for (const key of ONE_OF_SIBLING_KEYWORDS) if (Object.hasOwn(node, key)) violations.push(`${path}.${key} requires type or oneOf`);
       continue;
     }
     if (hasOneOf) {
       const oneOf = node.oneOf;
-      tasks.push({ kind: "one-of-tail", node, path });
-      if (!isPlainJsonArray(oneOf) || oneOf.length < 2) {
-        violations.push(`${path}.oneOf must be an array of at least two schemas`);
-      } else {
-        for (let index = oneOf.length - 1; index >= 0; index--) {
-          tasks.push({ kind: "enter", node: oneOf[index], path: `${path}.oneOf[${index}]` });
-        }
-      }
+      tasks.push({
+        kind: "one-of-tail",
+        node,
+        path
+      });
+      if (!isPlainJsonArray(oneOf) || oneOf.length < 2) violations.push(`${path}.oneOf must be an array of at least two schemas`);
+      else for (let index = oneOf.length - 1; index >= 0; index--) tasks.push({
+        kind: "enter",
+        node: oneOf[index],
+        path: `${path}.oneOf[${index}]`
+      });
       continue;
     }
     const type = node.type;
@@ -5305,41 +5373,57 @@ function checkSchemaNode(root, rootPath, violations, seen) {
       continue;
     }
     const schemaType = type;
-    const allowedFor = {
+    for (const [key, types] of Object.entries({
       properties: ["object"],
       required: ["object"],
       additionalProperties: ["object"],
       items: ["array"],
-      enum: ["string", "number", "integer", "boolean", "null"],
-      const: ["string", "number", "integer", "boolean", "null"]
-    };
-    for (const [key, types] of Object.entries(allowedFor)) {
-      if (Object.hasOwn(node, key) && !types.includes(schemaType)) {
-        violations.push(`${path}.${key} is not supported on type "${schemaType}"`);
-      }
-    }
+      enum: [
+        "string",
+        "number",
+        "integer",
+        "boolean",
+        "null"
+      ],
+      const: [
+        "string",
+        "number",
+        "integer",
+        "boolean",
+        "null"
+      ]
+    })) if (Object.hasOwn(node, key) && !types.includes(schemaType)) violations.push(`${path}.${key} is not supported on type "${schemaType}"`);
     switch (schemaType) {
       case "object": {
         const properties = Object.hasOwn(node, "properties") ? node.properties : void 0;
-        tasks.push({ kind: "object-tail", node, path, properties });
-        if (Object.hasOwn(node, "properties")) {
-          if (!isJsonSchemaRecord(properties)) {
-            violations.push(`${path}.properties must be an object of schemas`);
-          } else {
-            const entries = Object.entries(properties);
-            for (let index = entries.length - 1; index >= 0; index--) {
-              const entry = entries[index];
-              if (entry === void 0) continue;
-              tasks.push({ kind: "enter", node: entry[1], path: `${path}.properties.${entry[0]}` });
-            }
+        tasks.push({
+          kind: "object-tail",
+          node,
+          path,
+          properties
+        });
+        if (Object.hasOwn(node, "properties")) if (!isJsonSchemaRecord(properties)) violations.push(`${path}.properties must be an object of schemas`);
+        else {
+          const entries = Object.entries(properties);
+          for (let index = entries.length - 1; index >= 0; index--) {
+            const entry = entries[index];
+            if (entry === void 0) continue;
+            tasks.push({
+              kind: "enter",
+              node: entry[1],
+              path: `${path}.properties.${entry[0]}`
+            });
           }
         }
         break;
       }
-      case "array": {
-        if (Object.hasOwn(node, "items")) tasks.push({ kind: "enter", node: node.items, path: `${path}.items` });
+      case "array":
+        if (Object.hasOwn(node, "items")) tasks.push({
+          kind: "enter",
+          node: node.items,
+          path: `${path}.items`
+        });
         break;
-      }
       case "string":
       case "number":
       case "integer":
@@ -5348,18 +5432,13 @@ function checkSchemaNode(root, rootPath, violations, seen) {
         const hasEnum = Object.hasOwn(node, "enum");
         const allowed = hasEnum ? node.enum : void 0;
         const enumValid = isPlainJsonArray(allowed) && allowed.length > 0 && allowed.every((entry) => scalarMatches(schemaType, entry));
-        if (hasEnum && !enumValid) {
-          violations.push(`${path}.enum must be a non-empty array of ${schemaType} values`);
-        }
+        if (hasEnum && !enumValid) violations.push(`${path}.enum must be a non-empty array of ${schemaType} values`);
         const hasConst = Object.hasOwn(node, "const");
         const declaredConst = hasConst ? node.const : void 0;
         const constValid = scalarMatches(schemaType, declaredConst);
         if (hasConst) {
-          if (!constValid) {
-            violations.push(`${path}.const must be a ${schemaType} value`);
-          } else if (enumValid && !allowed.includes(declaredConst)) {
-            violations.push(`${path}.const must be one of ${path}.enum when both are declared`);
-          }
+          if (!constValid) violations.push(`${path}.const must be a ${schemaType} value`);
+          else if (enumValid && !allowed.includes(declaredConst)) violations.push(`${path}.const must be one of ${path}.enum when both are declared`);
         }
         break;
       }
@@ -5409,12 +5488,8 @@ function valueFrame(node, value, path) {
 }
 function checkScalarValue(node, value, path) {
   const allowed = Object.hasOwn(node, "enum") ? node.enum : void 0;
-  if (allowed !== void 0 && !allowed.includes(value)) {
-    return [`"${diagnosticPath(path)}" must be one of ${JSON.stringify(allowed)}`];
-  }
-  if (Object.hasOwn(node, "const") && value !== node.const) {
-    return [`"${diagnosticPath(path)}" must be ${JSON.stringify(node.const)}`];
-  }
+  if (allowed !== void 0 && !allowed.includes(value)) return [`"${diagnosticPath(path)}" must be one of ${JSON.stringify(allowed)}`];
+  if (Object.hasOwn(node, "const") && value !== node.const) return [`"${diagnosticPath(path)}" must be ${JSON.stringify(node.const)}`];
   return [];
 }
 function checkValue(schema, value, path) {
@@ -5428,9 +5503,7 @@ function checkValue(schema, value, path) {
     }
     if (parent.kind === "oneOf") {
       if (result.length === 0) parent.matches++;
-    } else {
-      appendViolations(parent.violations, result);
-    }
+    } else appendViolations(parent.violations, result);
   };
   const finish = (result) => {
     frames.pop();
@@ -5453,13 +5526,9 @@ function checkValue(schema, value, path) {
           continue;
         }
         appendViolations(frame.violations, frame.tailViolations);
-        if (frame.violations.length > 0) {
-          finish(frame.violations);
-        } else if (frame.kind === "object") {
-          finish(safelyIsJsonValue(frame.value) ? [] : [`"${diagnosticPath(frame.path)}" must be a lossless JSON object`]);
-        } else {
-          finish(safelyIsJsonValue(frame.value) ? [] : [`"${diagnosticPath(frame.path)}" must be a dense lossless JSON array`]);
-        }
+        if (frame.violations.length > 0) finish(frame.violations);
+        else if (frame.kind === "object") finish(safelyIsJsonValue(frame.value) ? [] : [`"${diagnosticPath(frame.path)}" must be a lossless JSON object`]);
+        else finish(safelyIsJsonValue(frame.value) ? [] : [`"${diagnosticPath(frame.path)}" must be a dense lossless JSON array`]);
         continue;
       }
       const nodeType = Object.hasOwn(frame.node, "type") ? frame.node.type : void 0;
@@ -5467,7 +5536,11 @@ function checkValue(schema, value, path) {
       const oneOf = Object.hasOwn(frame.node, "oneOf") ? frame.node.oneOf : void 0;
       if (oneOf !== void 0) {
         frame.kind = "oneOf";
-        frame.children = Array.from(oneOf, (branch) => ({ node: branch, value: frame.value, path: frame.path }));
+        frame.children = Array.from(oneOf, (branch) => ({
+          node: branch,
+          value: frame.value,
+          path: frame.path
+        }));
         frame.childIndex = 0;
         frame.matches = 0;
         frame.phase = "children";
@@ -5486,23 +5559,19 @@ function checkValue(schema, value, path) {
           const properties = Object.hasOwn(frame.node, "properties") ? frame.node.properties ?? {} : {};
           const violations = [];
           const required = Object.hasOwn(frame.node, "required") ? frame.node.required ?? [] : [];
-          for (const key of required) {
-            if (!Object.hasOwn(frame.value, key) || frame.value[key] === void 0) {
-              violations.push(`missing required property "${propertyPath(frame.path, key)}"`);
-            }
-          }
+          for (const key of required) if (!Object.hasOwn(frame.value, key) || frame.value[key] === void 0) violations.push(`missing required property "${propertyPath(frame.path, key)}"`);
           const children = [];
           for (const [key, child] of Object.entries(properties)) {
             if (!Object.hasOwn(frame.value, key) || frame.value[key] === void 0) continue;
-            children.push({ node: child, value: frame.value[key], path: propertyPath(frame.path, key) });
+            children.push({
+              node: child,
+              value: frame.value[key],
+              path: propertyPath(frame.path, key)
+            });
           }
           const tailViolations = [];
           if (Object.hasOwn(frame.node, "additionalProperties") && frame.node.additionalProperties === false) {
-            for (const key of Object.keys(frame.value)) {
-              if (!Object.hasOwn(properties, key)) {
-                tailViolations.push(`"${propertyPath(frame.path, key)}" is not a declared property (additionalProperties: false)`);
-              }
-            }
+            for (const key of Object.keys(frame.value)) if (!Object.hasOwn(properties, key)) tailViolations.push(`"${propertyPath(frame.path, key)}" is not a declared property (additionalProperties: false)`);
           }
           frame.kind = "object";
           frame.children = children;
@@ -5518,7 +5587,11 @@ function checkValue(schema, value, path) {
             break;
           }
           const items = Object.hasOwn(frame.node, "items") ? frame.node.items : void 0;
-          const children = items === void 0 ? [] : frame.value.flatMap((entry, index) => [{ node: items, value: entry, path: `${frame.path}[${index}]` }]);
+          const children = items === void 0 ? [] : frame.value.flatMap((entry, index) => [{
+            node: items,
+            value: entry,
+            path: `${frame.path}[${index}]`
+          }]);
           frame.kind = "array";
           frame.children = children;
           frame.childIndex = 0;
@@ -5556,65 +5629,12 @@ function checkValue(schema, value, path) {
 function validateJsonSchemaValue(schema, value, path = "value") {
   return checkValue(schema, value, path);
 }
-
-// ../ABE-Project/deepseek-harness/packages/sandbox/sandbox/src/escalation.ts
-var WIDER_MODES = {
-  "read-only": ["workspace-write", "danger-full-access"],
-  "workspace-write": ["danger-full-access"]
-};
-var ESCALATION_TARGETS = ["workspace-write", "danger-full-access"];
-function validateEscalationArgs(sandboxPermissions, justification) {
-  if (sandboxPermissions !== void 0 && justification === void 0) {
-    throw new Error("invalid escalation: sandbox_permissions requires a justification");
-  }
-  if (justification !== void 0 && sandboxPermissions === void 0) {
-    throw new Error("invalid escalation: justification is only valid together with sandbox_permissions");
-  }
-  if (justification !== void 0 && justification.trim().length === 0) {
-    throw new Error("invalid justification: expected a non-empty sentence");
-  }
-}
-async function approveEscalation(request, approval) {
-  const { requestedMode: mode, effectiveMode, justification, subject } = request;
-  if (mode === effectiveMode) return effectiveMode;
-  if (!(WIDER_MODES[effectiveMode] ?? []).includes(mode)) {
-    throw new Error(`sandbox escalation to "${mode}" is not strictly wider than this call's current "${effectiveMode}" mode`);
-  }
-  if (approval.approver === void 0) {
-    throw new Error(`sandbox escalation to "${mode}" requires approval, but no approval service is composed`);
-  }
-  if (approval.agent === void 0) {
-    throw new Error(`sandbox escalation to "${mode}" requires approval, but the call has no agent to route it through`);
-  }
-  const outcome = await approval.approver.request({
-    agent: approval.agent,
-    toolName: approval.toolName,
-    callId: approval.callId,
-    reason: `escalate sandbox to ${mode}: ${justification}`,
-    displayReason: {
-      en: `Allow this operation with ${mode} permissions: ${justification}`,
-      zh: `\u5141\u8BB8\u672C\u6B21\u64CD\u4F5C\u4F7F\u7528 ${mode} \u6743\u9650\uFF1A${justification}`
-    },
-    ...approval.signal ? { signal: approval.signal } : {}
-  });
-  switch (outcome) {
-    // The schema enum already pinned `mode` to the closed target vocabulary;
-    // the check above proved it is strictly wider.
-    case "allowed-once":
-      return mode;
-    case "rejected":
-      throw new Error(`the user rejected escalating this ${subject} to "${mode}"; it stays denied, so stop and explain instead of working around it`);
-    case "cancelled":
-      throw new Error(`approval for escalating to "${mode}" was cancelled`);
-    case "unavailable":
-      throw new Error(`sandbox escalation to "${mode}" requires approval, but no approval channel is available`);
-    default:
-      return assertNever(outcome, "EscalationOutcome");
-  }
-}
-
-// ../ABE-Project/deepseek-harness/packages/core/tools/src/schema.ts
-var ANNOTATION_KEYS = ["description", "title", "default", "examples"];
+var ANNOTATION_KEYS = [
+  "description",
+  "title",
+  "default",
+  "examples"
+];
 function authorError(message) {
   throw new JsonSchemaError([message]);
 }
@@ -5625,9 +5645,7 @@ function copyAnnotations(source, target) {
   if (Object.hasOwn(source, "examples")) target.examples = source.examples;
 }
 function assertAuthorKeys(source, path, allowed) {
-  for (const key of Object.keys(source)) {
-    if (!allowed.includes(key)) authorError(`${path}.${key} is not supported by the value schema DSL`);
-  }
+  for (const key of Object.keys(source)) if (!allowed.includes(key)) authorError(`${path}.${key} is not supported by the value schema DSL`);
 }
 function assignCompiledNode(destination, node) {
   switch (destination.kind) {
@@ -5651,11 +5669,8 @@ function assignCompiledNode(destination, node) {
   }
 }
 function assignCompiledPropertyMap(destination, compiled) {
-  if (destination.kind === "root") {
-    destination.holder.value = compiled;
-  } else {
-    destination.target.properties = compiled.properties;
-  }
+  if (destination.kind === "root") destination.holder.value = compiled;
+  else destination.target.properties = compiled.properties;
 }
 function runSchemaCompiler(initial) {
   const seen = /* @__PURE__ */ new Set();
@@ -5674,16 +5689,18 @@ function runSchemaCompiler(initial) {
     }
     if (task.kind === "property") {
       if (!isJsonSchemaRecord(task.property)) authorError(`${task.path} must be a value schema object`);
-      if (Object.hasOwn(task.property, "required") && task.property.required !== true) {
-        authorError(`${task.path}.required must be true when present`);
-      }
+      if (Object.hasOwn(task.property, "required") && task.property.required !== true) authorError(`${task.path}.required must be true when present`);
       if (Object.hasOwn(task.property, "required") && task.property.required === true) task.required.push(task.key);
       tasks.push({
         kind: "value",
         input: task.property,
         path: task.path,
         allowRequired: true,
-        destination: { kind: "property", target: task.properties, key: task.key }
+        destination: {
+          kind: "property",
+          target: task.properties,
+          key: task.key
+        }
       });
       continue;
     }
@@ -5694,8 +5711,16 @@ function runSchemaCompiler(initial) {
       const compiled = { properties: {} };
       const required = [];
       assignCompiledPropertyMap(task.destination, compiled);
-      tasks.push({ kind: "leave", input: task.input });
-      tasks.push({ kind: "property-map-tail", compiled, required, destination: task.destination });
+      tasks.push({
+        kind: "leave",
+        input: task.input
+      });
+      tasks.push({
+        kind: "property-map-tail",
+        compiled,
+        required,
+        destination: task.destination
+      });
       const entries = Object.entries(task.input);
       for (let index = entries.length - 1; index >= 0; index--) {
         const entry = entries[index];
@@ -5718,23 +5743,32 @@ function runSchemaCompiler(initial) {
     const authorKeys = [...ANNOTATION_KEYS, ...task.allowRequired ? ["required"] : []];
     const node = {};
     assignCompiledNode(task.destination, node);
-    tasks.push({ kind: "leave", input });
+    tasks.push({
+      kind: "leave",
+      input
+    });
     if (Object.hasOwn(input, "oneOf")) {
-      assertAuthorKeys(input, path, [...authorKeys, "oneOf", "type"]);
+      assertAuthorKeys(input, path, [
+        ...authorKeys,
+        "oneOf",
+        "type"
+      ]);
       if (Object.hasOwn(input, "type")) authorError(`${path} cannot declare both type and oneOf`);
       if (!isPlainJsonArray(input.oneOf)) authorError(`${path}.oneOf must be an array of at least two value schemas`);
       const branches = [];
       node.oneOf = branches;
       copyAnnotations(input, node);
-      for (let index = input.oneOf.length - 1; index >= 0; index--) {
-        tasks.push({
-          kind: "value",
-          input: input.oneOf[index],
-          path: `${path}.oneOf[${index}]`,
-          allowRequired: false,
-          destination: { kind: "one-of", target: branches, index }
-        });
-      }
+      for (let index = input.oneOf.length - 1; index >= 0; index--) tasks.push({
+        kind: "value",
+        input: input.oneOf[index],
+        path: `${path}.oneOf[${index}]`,
+        allowRequired: false,
+        destination: {
+          kind: "one-of",
+          target: branches,
+          index
+        }
+      });
       continue;
     }
     const inputType = Object.hasOwn(input, "type") ? input.type : void 0;
@@ -5744,42 +5778,56 @@ function runSchemaCompiler(initial) {
         copyAnnotations(input, node);
         break;
       case "object":
-        assertAuthorKeys(input, path, [...authorKeys, "type", "properties", "additionalProperties"]);
-        if (!Object.hasOwn(input, "additionalProperties") || typeof input.additionalProperties !== "boolean") {
-          authorError(`${path}.additionalProperties must be explicitly true or false`);
-        }
+        assertAuthorKeys(input, path, [
+          ...authorKeys,
+          "type",
+          "properties",
+          "additionalProperties"
+        ]);
+        if (!Object.hasOwn(input, "additionalProperties") || typeof input.additionalProperties !== "boolean") authorError(`${path}.additionalProperties must be explicitly true or false`);
         node.type = "object";
         copyAnnotations(input, node);
         node.additionalProperties = input.additionalProperties;
-        if (Object.hasOwn(input, "properties")) {
-          tasks.push({
-            kind: "property-map",
-            input: input.properties,
-            path: `${path}.properties`,
-            destination: { kind: "object", target: node }
-          });
-        }
+        if (Object.hasOwn(input, "properties")) tasks.push({
+          kind: "property-map",
+          input: input.properties,
+          path: `${path}.properties`,
+          destination: {
+            kind: "object",
+            target: node
+          }
+        });
         break;
       case "array":
-        assertAuthorKeys(input, path, [...authorKeys, "type", "items"]);
+        assertAuthorKeys(input, path, [
+          ...authorKeys,
+          "type",
+          "items"
+        ]);
         node.type = "array";
         copyAnnotations(input, node);
-        if (Object.hasOwn(input, "items")) {
-          tasks.push({
-            kind: "value",
-            input: input.items,
-            path: `${path}.items`,
-            allowRequired: false,
-            destination: { kind: "item", target: node }
-          });
-        }
+        if (Object.hasOwn(input, "items")) tasks.push({
+          kind: "value",
+          input: input.items,
+          path: `${path}.items`,
+          allowRequired: false,
+          destination: {
+            kind: "item",
+            target: node
+          }
+        });
         break;
       case "string":
       case "number":
       case "integer":
       case "boolean":
       case "null":
-        assertAuthorKeys(input, path, [...authorKeys, "type", "enum", "const"]);
+        assertAuthorKeys(input, path, [
+          ...authorKeys,
+          "type",
+          "enum",
+          "const"
+        ]);
         node.type = inputType;
         copyAnnotations(input, node);
         if (Object.hasOwn(input, "enum")) {
@@ -5795,12 +5843,29 @@ function runSchemaCompiler(initial) {
 }
 function compilePropertyMap(input, path) {
   const holder = {};
-  runSchemaCompiler({ kind: "property-map", input, path, destination: { kind: "root", holder } });
+  runSchemaCompiler({
+    kind: "property-map",
+    input,
+    path,
+    destination: {
+      kind: "root",
+      holder
+    }
+  });
   return holder.value ?? authorError(`${path} did not compile`);
 }
 function compileValueSchema(input, path) {
   const holder = {};
-  runSchemaCompiler({ kind: "value", input, path, allowRequired: false, destination: { kind: "root", holder } });
+  runSchemaCompiler({
+    kind: "value",
+    input,
+    path,
+    allowRequired: false,
+    destination: {
+      kind: "root",
+      holder
+    }
+  });
   return holder.value ?? authorError(`${path} did not compile`);
 }
 function valueSchemaSpecToJsonSchema(spec) {
@@ -5836,9 +5901,7 @@ function defineTool(options) {
   const userPresentCall = options.presentCall;
   const userPresentResult = options.presentResult;
   const userIsConcurrencySafe = options.isConcurrencySafe;
-  if (options.timeoutMs !== void 0 && (!Number.isFinite(options.timeoutMs) || options.timeoutMs <= 0)) {
-    throw new Error(`defineTool(${options.name}): timeoutMs must be a positive finite number`);
-  }
+  if (options.timeoutMs !== void 0 && (!Number.isFinite(options.timeoutMs) || options.timeoutMs <= 0)) throw new Error(`defineTool(${options.name}): timeoutMs must be a positive finite number`);
   const parameters = parameterSchemaSpecToJsonSchema(options.parameters);
   const outputSchema = valueSchemaSpecToJsonSchema(options.output.schema);
   const validate = (args) => validateJsonSchemaValue(parameters, args, "");
@@ -5851,11 +5914,9 @@ function defineTool(options) {
       render(args, value) {
         return userRender(args, value);
       },
-      ...userPresentationMeta !== void 0 ? {
-        presentationMeta(args, value) {
-          return userPresentationMeta(args, value);
-        }
-      } : {}
+      ...userPresentationMeta !== void 0 ? { presentationMeta(args, value) {
+        return userPresentationMeta(args, value);
+      } } : {}
     },
     ...options.deferLoading === true ? { deferLoading: options.deferLoading } : {},
     ...options.timeoutMs !== void 0 ? { timeoutMs: options.timeoutMs } : {},
@@ -5865,63 +5926,49 @@ function defineTool(options) {
       return userExecute(args, exec);
     }
   };
-  if (userProjectContent) {
-    tool.projectContent = (exec, result) => userProjectContent(exec, result);
-  }
-  if (userFinalizeContent) {
-    tool.finalizeContent = (exec, result) => userFinalizeContent(exec, result);
-  }
-  if (userPresentCall) {
-    tool.presentCall = (args) => {
-      if (validate(args).length > 0) return void 0;
-      return userPresentCall(args);
-    };
-  }
-  if (userPresentResult) {
-    tool.presentResult = (args, result) => {
-      if (validate(args).length > 0) return void 0;
-      return userPresentResult(args, result);
-    };
-  }
-  if (userIsConcurrencySafe) {
-    tool.isConcurrencySafe = (args) => {
-      if (validate(args).length > 0) return false;
-      return userIsConcurrencySafe(args);
-    };
-  }
+  if (userProjectContent) tool.projectContent = (exec, result) => userProjectContent(exec, result);
+  if (userFinalizeContent) tool.finalizeContent = (exec, result) => userFinalizeContent(exec, result);
+  if (userPresentCall) tool.presentCall = (args) => {
+    if (validate(args).length > 0) return void 0;
+    return userPresentCall(args);
+  };
+  if (userPresentResult) tool.presentResult = (args, result) => {
+    if (validate(args).length > 0) return void 0;
+    return userPresentResult(args, result);
+  };
+  if (userIsConcurrencySafe) tool.isConcurrencySafe = (args) => {
+    if (validate(args).length > 0) return false;
+    return userIsConcurrencySafe(args);
+  };
   return tool;
 }
-
-// ../ABE-Project/deepseek-harness/packages/core/tools/src/ptc-calls.ts
 var PtcCalls = class {
   calls = /* @__PURE__ */ new Map();
   disposed = false;
   /**
-   * Observe policy changes for the owning tool registry.
-   * @param ctx - Registry lifecycle and Session events.
-   */
+  * Observe policy changes for the owning tool registry.
+  * @param ctx - Registry lifecycle and Session events.
+  */
   constructor(ctx) {
     ctx.on("session/event", (session, event) => {
       if (event.type !== "sandbox/mode") return;
-      for (const call of this.calls.get(session.id) ?? []) {
-        if (call.mode !== event.data.mode) call.controller.abort(new Error("sandbox mode changed"));
-      }
+      for (const call of this.calls.get(session.id) ?? []) if (call.mode !== event.data.mode) call.controller.abort(/* @__PURE__ */ new Error("sandbox mode changed"));
     }, { global: true });
     ctx.effect(() => async () => {
       this.disposed = true;
       const calls = [...this.calls.values()].flatMap((calls2) => [...calls2]);
-      for (const call of calls) call.controller.abort(new Error("PTC tool registry disposed"));
+      for (const call of calls) call.controller.abort(/* @__PURE__ */ new Error("PTC tool registry disposed"));
       await Promise.all(calls.map((call) => call.done));
     }, "PTC calls");
   }
   /**
-   * Await canceled predecessors before resolving authority and admitting a call.
-   * @param sessionId - Calling Session.
-   * @param signal - Caller cancellation.
-   * @param mode - Current standing mode, read after preceding cleanup.
-   * @param run - Complete call, including nested-tool cleanup.
-   * @returns The call result.
-   */
+  * Await canceled predecessors before resolving authority and admitting a call.
+  * @param sessionId - Calling Session.
+  * @param signal - Caller cancellation.
+  * @param mode - Current standing mode, read after preceding cleanup.
+  * @param run - Complete call, including nested-tool cleanup.
+  * @returns The call result.
+  */
   async run(sessionId, signal, mode, run) {
     for (; ; ) {
       const pending = [...this.calls.get(sessionId) ?? []].filter((call2) => call2.controller.signal.aborted);
@@ -5932,7 +5979,11 @@ var PtcCalls = class {
     if (this.disposed) throw new Error("PTC tool registry disposed");
     const controller = new AbortController();
     const done = Promise.withResolvers();
-    const call = { mode: mode(), controller, done: done.promise };
+    const call = {
+      mode: mode(),
+      controller,
+      done: done.promise
+    };
     let calls = this.calls.get(sessionId);
     if (calls === void 0) this.calls.set(sessionId, calls = /* @__PURE__ */ new Set());
     calls.add(call);
@@ -5945,8 +5996,6 @@ var PtcCalls = class {
     }
   }
 };
-
-// ../ABE-Project/deepseek-harness/packages/core/tools/src/ptc.ts
 var RUN_CODE_NAME = "run_code";
 function runCodeFlavor(language, execution = {
   programDescription: "the program to execute",
@@ -5961,29 +6010,36 @@ function runCodeFlavor(language, execution = {
 var TYPESCRIPT_FLAVOR = runCodeFlavor("TypeScript");
 var TYPESCRIPT_FUNCTION_FLAVOR = runCodeFlavor("TypeScript", {
   programDescription: "the BODY of an async function (erasable syntax only; top-level `await` and `return` work)",
-  outputInstruction: "Only what you print or return is program output \u2014 curate it.",
+  outputInstruction: "Only what you print or return is program output — curate it.",
   codeDescription: "The program: the body of an async TypeScript function."
 });
-var PYTHON_FLAVOR = runCodeFlavor("Python");
 var RUN_CODE_FLAVORS = {
   typescript: TYPESCRIPT_FLAVOR,
-  python: PYTHON_FLAVOR
+  python: runCodeFlavor("Python")
 };
 var RUN_CODE_DESCRIPTION_PARAM_DESCRIPTION = 'Clear, concise description of what this program does in active voice, 5-10 words (shown in the UI). Examples: "Count TODO markers across packages"; "Read failing test and its fixture"; "Rename config key in every cordis.yml".';
 var RUN_CODE_CONTROLS = {
-  timeoutMs: { type: "number", description: "Positive elapsed-time budget in milliseconds, capped by the deployment maximum." },
-  sandbox_permissions: { type: "string", enum: [...ESCALATION_TARGETS], description: "Wider sandbox mode for this complete program execution; requires justification and approval." },
-  justification: { type: "string", description: "Reason this complete program needs wider access, shown to the user for approval. Use the language of the user\u2019s current request." }
+  timeoutMs: {
+    type: "number",
+    description: "Positive elapsed-time budget in milliseconds, capped by the deployment maximum."
+  },
+  sandbox_permissions: {
+    type: "string",
+    enum: [...ESCALATION_TARGETS],
+    description: "Wider sandbox mode for this complete program execution; requires justification and approval."
+  },
+  justification: {
+    type: "string",
+    description: "Reason this complete program needs wider access, shown to the user for approval. Use the language of the user’s current request."
+  }
 };
 function controlParameters(runtime) {
   if (runtime === void 0) return RUN_CODE_CONTROLS;
   return {
-    ...runtime.timeout === void 0 ? {} : {
-      timeoutMs: {
-        ...RUN_CODE_CONTROLS.timeoutMs,
-        description: `Positive elapsed-time budget in milliseconds, including nested tool and approval waits. Default ${runtime.timeout.defaultMs}; capped at ${runtime.timeout.maxMs}. Zero does not disable the deadline.`
-      }
-    },
+    ...runtime.timeout === void 0 ? {} : { timeoutMs: {
+      ...RUN_CODE_CONTROLS.timeoutMs,
+      description: `Positive elapsed-time budget in milliseconds, including nested tool and approval waits. Default ${runtime.timeout.defaultMs}; capped at ${runtime.timeout.maxMs}. Zero does not disable the deadline.`
+    } },
     ...runtime.sandboxMode === void 0 ? {} : {
       sandbox_permissions: RUN_CODE_CONTROLS.sandbox_permissions,
       justification: RUN_CODE_CONTROLS.justification
@@ -5995,9 +6051,7 @@ function escalationGuidance(runtime) {
 }
 function resolveFlavor(peekRuntime) {
   const runtime = peekRuntime();
-  if (runtime === void 0) {
-    return TYPESCRIPT_FLAVOR;
-  }
+  if (runtime === void 0) return TYPESCRIPT_FLAVOR;
   const flavor = RUN_CODE_FLAVORS[runtime.language];
   if (!Object.hasOwn(RUN_CODE_FLAVORS, runtime.language) || flavor === void 0) {
     const known = Object.keys(RUN_CODE_FLAVORS).map((name2) => JSON.stringify(name2)).join(", ");
@@ -6018,20 +6072,24 @@ function jsonNormalizeArgs(value) {
   } catch (error) {
     throw new Error(`tool arguments must be lossless JSON: ${error instanceof Error ? error.message : String(error)}`);
   }
-  if (snapshot2 === void 0) {
-    throw new Error("tool arguments must be lossless JSON (call the tool with an arguments object, e.g. `{}`)");
-  }
+  if (snapshot2 === void 0) throw new Error("tool arguments must be lossless JSON (call the tool with an arguments object, e.g. `{}`)");
   const logged = snapshotJsonValue(snapshot2);
-  if (logged === void 0) {
-    throw new Error("tool arguments could not be detached for durable logging");
-  }
-  return { dispatched: snapshot2, logged };
+  if (logged === void 0) throw new Error("tool arguments could not be detached for durable logging");
+  return {
+    dispatched: snapshot2,
+    logged
+  };
 }
 var JSON_INDENT = "  ";
 var MAX_JSON_INDENT_CHARS = 10;
 function renderJsonValue(value) {
   const chunks = [];
-  const tasks = [{ kind: "value", value, depth: 0, compact: false }];
+  const tasks = [{
+    kind: "value",
+    value,
+    depth: 0,
+    compact: false
+  }];
   for (let task = tasks.pop(); task !== void 0; task = tasks.pop()) {
     if (task.kind === "text") {
       chunks.push(task.text);
@@ -6046,7 +6104,7 @@ function renderJsonValue(value) {
       chunks.push(JSON.stringify(current));
       continue;
     }
-    const compact = task.compact || (task.depth + 1) * JSON_INDENT.length > MAX_JSON_INDENT_CHARS;
+    const compact = task.compact || (task.depth + 1) * 2 > MAX_JSON_INDENT_CHARS;
     const childDepth = task.depth + 1;
     if (Array.isArray(current)) {
       chunks.push("[");
@@ -6054,12 +6112,20 @@ function renderJsonValue(value) {
         chunks.push("]");
         continue;
       }
-      tasks.push({ kind: "text", text: compact ? "]" : `
-${JSON_INDENT.repeat(task.depth)}]` });
+      tasks.push({
+        kind: "text",
+        text: compact ? "]" : `
+${JSON_INDENT.repeat(task.depth)}]`
+      });
       for (let index = current.length - 1; index >= 0; index--) {
         const item = current[index];
         if (item === void 0) throw new Error("cannot render a sparse JSON array");
-        tasks.push({ kind: "value", value: item, depth: childDepth, compact });
+        tasks.push({
+          kind: "value",
+          value: item,
+          depth: childDepth,
+          compact
+        });
         tasks.push({
           kind: "text",
           text: compact ? index === 0 ? "" : "," : `${index === 0 ? "\n" : ",\n"}${JSON_INDENT.repeat(childDepth)}`
@@ -6073,14 +6139,22 @@ ${JSON_INDENT.repeat(task.depth)}]` });
       chunks.push("}");
       continue;
     }
-    tasks.push({ kind: "text", text: compact ? "}" : `
-${JSON_INDENT.repeat(task.depth)}}` });
+    tasks.push({
+      kind: "text",
+      text: compact ? "}" : `
+${JSON_INDENT.repeat(task.depth)}}`
+    });
     for (let index = keys.length - 1; index >= 0; index--) {
       const key = keys[index];
       if (key === void 0) throw new Error("cannot render a missing JSON object key");
       const item = current[key];
       if (item === void 0) throw new Error("cannot render an undefined JSON object property");
-      tasks.push({ kind: "value", value: item, depth: childDepth, compact });
+      tasks.push({
+        kind: "value",
+        value: item,
+        depth: childDepth,
+        compact
+      });
       tasks.push({
         kind: "text",
         text: compact ? `${index === 0 ? "" : ","}${JSON.stringify(key)}:` : `${index === 0 ? "\n" : ",\n"}${JSON_INDENT.repeat(childDepth)}${JSON.stringify(key)}: `
@@ -6098,15 +6172,13 @@ function createRunCodeTool(registry, options, ctx) {
   const calls = new PtcCalls(ctx);
   const definition = defineTool({
     name: RUN_CODE_NAME,
-    // The description and `code` parameter description are placeholders here:
-    // the language-aware getters installed below replace both, resolving the
-    // loaded runtime's flavor at schema-emission time so the schema the MODEL
-    // sees matches the SDK section's language. Argument VALIDATION still keys
-    // off this static spec (defineTool closes over it), which is language-
-    // independent (one required string `code`).
     description: TYPESCRIPT_FLAVOR.description,
     parameters: {
-      code: { type: "string", required: true, description: TYPESCRIPT_FLAVOR.codeDescription },
+      code: {
+        type: "string",
+        required: true,
+        description: TYPESCRIPT_FLAVOR.codeDescription
+      },
       description: {
         type: "string",
         required: true,
@@ -6119,15 +6191,33 @@ function createRunCodeTool(registry, options, ctx) {
         type: "object",
         additionalProperties: false,
         properties: {
-          logs: { type: "array", required: true, items: { type: "string" } },
+          logs: {
+            type: "array",
+            required: true,
+            items: { type: "string" }
+          },
           result: { type: "json" },
           sandbox: {
             type: "object",
             additionalProperties: false,
             properties: {
-              mode: { type: "string", required: true, enum: ["read-only", "workspace-write", "danger-full-access"] },
-              denied: { type: "boolean", required: true },
-              enforcement: { type: "string", enum: ["full", "partial"] }
+              mode: {
+                type: "string",
+                required: true,
+                enum: [
+                  "read-only",
+                  "workspace-write",
+                  "danger-full-access"
+                ]
+              },
+              denied: {
+                type: "boolean",
+                required: true
+              },
+              enforcement: {
+                type: "string",
+                enum: ["full", "partial"]
+              }
             }
           }
         }
@@ -6137,22 +6227,19 @@ function createRunCodeTool(registry, options, ctx) {
         const parts = [value.logs.join("\n"), rendered].filter((part) => part.length > 0);
         if (value.sandbox?.enforcement === "partial") parts.push("File sandbox enforcement is partial on this host.");
         if (value.sandbox?.denied) parts.push(`The ${value.sandbox.mode} file sandbox denied an operation.${escalationGuidance(peekRuntime())}`);
-        return [{ type: "text", text: parts.length > 0 ? parts.join("\n") : "(run_code completed with no output)" }];
+        return [{
+          type: "text",
+          text: parts.length > 0 ? parts.join("\n") : "(run_code completed with no output)"
+        }];
       }
     },
     async execute(args, exec) {
-      if (args.description.trim().length === 0) {
-        throw new Error("invalid description: expected a non-empty string");
-      }
+      if (args.description.trim().length === 0) throw new Error("invalid description: expected a non-empty string");
       const runtime = requireRuntime();
       const run = async (callSignal) => {
         validateEscalationArgs(args.sandbox_permissions, args.justification);
-        if (args.timeoutMs !== void 0 && runtime.timeout === void 0) {
-          throw new Error("timeoutMs is not available for this PTC runtime");
-        }
-        if (args.timeoutMs !== void 0 && (!Number.isFinite(args.timeoutMs) || args.timeoutMs <= 0)) {
-          throw new Error("invalid timeoutMs: expected a positive finite number");
-        }
+        if (args.timeoutMs !== void 0 && runtime.timeout === void 0) throw new Error("timeoutMs is not available for this PTC runtime");
+        if (args.timeoutMs !== void 0 && (!Number.isFinite(args.timeoutMs) || args.timeoutMs <= 0)) throw new Error("invalid timeoutMs: expected a positive finite number");
         const standingPolicy = runtime.sandboxMode === void 0 ? void 0 : options.resolveSandboxPolicy(exec);
         let policy = standingPolicy;
         if (args.sandbox_permissions !== void 0 && args.justification !== void 0) {
@@ -6169,9 +6256,15 @@ function createRunCodeTool(registry, options, ctx) {
             toolName: RUN_CODE_NAME,
             signal: callSignal
           });
-          policy = { ...standingPolicy, mode: approvedMode };
+          policy = {
+            ...standingPolicy,
+            mode: approvedMode
+          };
         }
-        const cwd = await options.resolveWorkingDirectory({ ...exec, signal: callSignal });
+        const cwd = await options.resolveWorkingDirectory({
+          ...exec,
+          signal: callSignal
+        });
         callSignal.throwIfAborted();
         const runController = new AbortController();
         const onOuterAbort = () => {
@@ -6216,8 +6309,7 @@ function createRunCodeTool(registry, options, ctx) {
                     continue;
                   }
                   const mode = head.classify();
-                  const capacity = !exclusiveActive && (mode === "exclusive" ? inFlight.size === 0 : inFlight.size < maxParallel);
-                  if (capacity) {
+                  if (!exclusiveActive && (mode === "exclusive" ? inFlight.size === 0 : inFlight.size < maxParallel)) {
                     if (mode === "exclusive") exclusiveActive = true;
                     head.mode = mode;
                     pendingQueue.shift();
@@ -6248,9 +6340,7 @@ function createRunCodeTool(registry, options, ctx) {
         const runOver = () => runController.signal.aborted;
         const binding = (schema) => async (rawArgs) => {
           const { name: name2 } = schema;
-          if (runOver()) {
-            throw new Error(`run_code run is over (${String(runController.signal.reason)}); ${name2} not dispatched`);
-          }
+          if (runOver()) throw new Error(`run_code run is over (${String(runController.signal.reason)}); ${name2} not dispatched`);
           const normalized = jsonNormalizeArgs(rawArgs);
           const n = ++dispatches;
           const subCallId = brandString(`${String(exec.callId)}:ptc:${n}`);
@@ -6268,7 +6358,13 @@ function createRunCodeTool(registry, options, ctx) {
           const outcome = await new Promise((resolve2, reject) => {
             let parked;
             const settle = (result) => {
-              resolve2(result.isError ? { isError: true, message: result.error.message } : { isError: false, value: result.value });
+              resolve2(result.isError ? {
+                isError: true,
+                message: result.error.message
+              } : {
+                isError: false,
+                value: result.value
+              });
               const agent = exec.agent;
               if (agent === void 0) return;
               const task = (async () => {
@@ -6278,9 +6374,6 @@ function createRunCodeTool(registry, options, ctx) {
                   subCallId,
                   name: name2,
                   isError: result.isError,
-                  // The registry deep-froze this projection at result
-                  // finalization; append snapshots the final copy again, so
-                  // the log stays detached.
                   content: result.content
                 });
                 agent.session.append("tool/ptc-dispatch", {
@@ -6288,9 +6381,6 @@ function createRunCodeTool(registry, options, ctx) {
                   parentCallId: exec.callId,
                   subCallId,
                   name: name2,
-                  // The SIBLING parse of the dispatched value: byte-identical JSON,
-                  // but a separate object — a tool mutating its args cannot desync
-                  // this record from what it actually received.
                   arguments: normalized.logged,
                   isError: result.isError,
                   ...result.error?.info === void 0 ? {} : { error: result.error.info },
@@ -6305,11 +6395,9 @@ function createRunCodeTool(registry, options, ctx) {
             pendingQueue.push({
               flight: Promise.resolve(),
               settled: false,
-              // Re-read per driver pass against the same agent view the SDK
-              // declared; fail-closed exclusive when undeclared/invalid.
               classify: () => registry.executionMode(input).kind,
               abandon: () => {
-                reject(new Error(`run_code run is over (${String(runController.signal.reason)}); ${name2} tool call abandoned`));
+                reject(/* @__PURE__ */ new Error(`run_code run is over (${String(runController.signal.reason)}); ${name2} tool call abandoned`));
               },
               async start() {
                 exec.agent?.session.append("tool/ptc-dispatch-start", {
@@ -6322,44 +6410,49 @@ function createRunCodeTool(registry, options, ctx) {
                 const prepared = await scheduler.prepare(input);
                 if (prepared.kind === "dispatch") {
                   this.flight = scheduler.dispatch(prepared.exec).then((dispatchOutcome) => {
-                    parked = { kind: dispatchOutcome.kind, exec: prepared.exec, result: dispatchOutcome.result };
+                    parked = {
+                      kind: dispatchOutcome.kind,
+                      exec: prepared.exec,
+                      result: dispatchOutcome.result
+                    };
                     this.settled = true;
                   });
                   return;
                 }
-                parked = { kind: prepared.kind, exec: prepared.exec, result: prepared.result };
+                parked = {
+                  kind: prepared.kind,
+                  exec: prepared.exec,
+                  result: prepared.result
+                };
                 this.settled = true;
               },
               async commit() {
                 if (parked === void 0) return;
                 const result = parked.kind === "post-result" ? await scheduler.finalize(parked.exec, parked.result) : scheduler.finish(parked.exec, parked.result);
-                if (!result.isError && result.content.some((block) => block.type === "image")) {
-                  exec.deferContext(createUserMessage({
-                    content: result.content,
-                    source: { kind: "ptc-mode" }
-                  }));
-                }
-                for (const context of result.additionalContexts ?? []) {
-                  exec.deferContext(context);
-                }
+                if (!result.isError && result.content.some((block) => block.type === "image")) exec.deferContext(createUserMessage({
+                  content: result.content,
+                  source: { kind: "ptc-mode" }
+                }));
+                for (const context of result.additionalContexts ?? []) exec.deferContext(context);
                 if (result.concludesTurn) exec.concludeTurn();
                 settle(result);
                 while (logWork.size > maxParallel) await Promise.race(logWork);
               }
             });
             wakeup();
-            void drive();
+            drive();
           });
-          if (runOver()) {
-            throw new Error(`run_code run is over (${String(runController.signal.reason)}); ${name2} result discarded`);
-          }
+          if (runOver()) throw new Error(`run_code run is over (${String(runController.signal.reason)}); ${name2} result discarded`);
           if (outcome.isError) throw new Error(outcome.message);
           return outcome.value;
         };
         const functions = /* @__PURE__ */ Object.create(null);
         for (const schema of registry.schemas(exec.agent)) {
-          if (schema.name === RUN_CODE_NAME) continue;
-          Object.defineProperty(functions, schema.name, { enumerable: true, value: binding(deepFreeze(schema)) });
+          if (schema.name === "run_code") continue;
+          Object.defineProperty(functions, schema.name, {
+            enumerable: true,
+            value: binding(deepFreeze(schema))
+          });
         }
         try {
           let result;
@@ -6385,7 +6478,10 @@ function createRunCodeTool(registry, options, ctx) {
               bindings: [{
                 global: "tools",
                 functions,
-                errorClass: { name: "ToolCallError", memberNameProperty: "toolName" }
+                errorClass: {
+                  name: "ToolCallError",
+                  memberNameProperty: "toolName"
+                }
               }],
               signal: runController.signal,
               ...cwd !== void 0 ? { cwd } : {},
@@ -6415,17 +6511,12 @@ File sandbox: ${result.sandbox.mode}${result.sandbox.enforcement === void 0 ? ""
       };
       return runtime.sandboxMode === void 0 || exec.agent === void 0 ? run(exec.signal) : calls.run(exec.agent.session.id, exec.signal, () => options.resolveSandboxPolicy(exec).mode, run);
     },
-    // The model-authored description is the call's always-visible UI label
-    // (the bash `description` precedent); the program itself rides rawInput.
     presentCall: (args) => ({
       card: "generic",
       title: args.description,
       kind: "execute",
       rawInput: args.code
     })
-    // Deliberately no presentResult: the generic card fallback keeps this
-    // title and reads durable result content without duplicating a large raw
-    // result into the host view payload.
   });
   Object.defineProperty(definition, "description", {
     enumerable: true,
@@ -6437,39 +6528,41 @@ File sandbox: ${result.sandbox.mode}${result.sandbox.enforcement === void 0 ? ""
   });
   Object.defineProperty(definition, "parameters", {
     enumerable: true,
-    // Recompile through the same spec→schema projection defineTool used, so
-    // the emitted schema always matches the validated specification.
     get: () => parameterSchemaSpecToJsonSchema({
-      code: { type: "string", required: true, description: resolveFlavor(peekRuntime).codeDescription },
-      description: { type: "string", required: true, description: RUN_CODE_DESCRIPTION_PARAM_DESCRIPTION },
+      code: {
+        type: "string",
+        required: true,
+        description: resolveFlavor(peekRuntime).codeDescription
+      },
+      description: {
+        type: "string",
+        required: true,
+        description: RUN_CODE_DESCRIPTION_PARAM_DESCRIPTION
+      },
       ...controlParameters(peekRuntime())
     })
   });
   return definition;
 }
-
-// ../ABE-Project/deepseek-harness/packages/core/tools/src/ts-types.ts
-var IDENTIFIER = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
+var IDENTIFIER$1 = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 function renderKey(name2) {
-  return IDENTIFIER.test(name2) ? name2 : JSON.stringify(name2);
+  return IDENTIFIER$1.test(name2) ? name2 : JSON.stringify(name2);
 }
-function pad(indent) {
+function pad$1(indent) {
   return "  ".repeat(indent);
 }
-function docLines(description, indent) {
+function docLines$1(description, indent) {
   if (typeof description !== "string" || description.length === 0) return [];
   const collapsed = description.replace(/\s+/g, " ").trim();
-  return [`${pad(indent)}/** ${collapsed.replaceAll("*/", String.raw`*\/`)} */`];
+  return [`${pad$1(indent)}/** ${collapsed.replaceAll("*/", String.raw`*\/`)} */`];
 }
 function renderScalar(value) {
   return JSON.stringify(value);
 }
-function renderConstrainedScalar(node, type) {
+function renderConstrainedScalar$1(node, type) {
   const broad = type === "integer" ? "number" : type;
   if (Object.hasOwn(node, "const")) return renderScalar(node.const);
-  if (Object.hasOwn(node, "enum")) {
-    return node.enum.map(renderScalar).join(" | ");
-  }
+  if (Object.hasOwn(node, "enum")) return node.enum.map(renderScalar).join(" | ");
   return broad;
 }
 function typeDocumentFrom(parts) {
@@ -6497,7 +6590,15 @@ function flattenTypeDocument(document) {
   return chunks.join("");
 }
 function schemaRenderFrame(node, indent) {
-  return { node, indent, phase: "start", children: [], childIndex: 0, childDocuments: [], entries: [] };
+  return {
+    node,
+    indent,
+    phase: "start",
+    children: [],
+    childIndex: 0,
+    childDocuments: [],
+    entries: []
+  };
 }
 function renderSupportedSchema(schema, indent) {
   const frames = [schemaRenderFrame(schema, indent)];
@@ -6542,10 +6643,10 @@ function renderSupportedSchema(schema, indent) {
         const child = frame.childDocuments[index];
         if (entry === void 0 || child === void 0) throw new Error("missing object property type");
         const [name2, prop] = entry;
-        for (const line of docLines(prop.description, frame.indent + 1)) parts.push("\n", line);
-        parts.push("\n", `${pad(frame.indent + 1)}${renderKey(name2)}${required.has(name2) ? "" : "?"}: `, child, ";");
+        for (const line of docLines$1(prop.description, frame.indent + 1)) parts.push("\n", line);
+        parts.push("\n", `${pad$1(frame.indent + 1)}${renderKey(name2)}${required.has(name2) ? "" : "?"}: `, child, ";");
       }
-      parts.push("\n", `${pad(frame.indent)}}`);
+      parts.push("\n", `${pad$1(frame.indent)}}`);
       const declared = typeDocumentFrom(parts);
       finish(frame.node.additionalProperties === false ? declared : typeDocument(declared, " & Record<string, JsonValue>"));
       continue;
@@ -6553,7 +6654,10 @@ function renderSupportedSchema(schema, indent) {
     const node = frame.node;
     if (node.oneOf !== void 0) {
       frame.kind = "oneOf";
-      frame.children = Array.from(node.oneOf, (child) => ({ node: child, indent: frame.indent }));
+      frame.children = Array.from(node.oneOf, (child) => ({
+        node: child,
+        indent: frame.indent
+      }));
       frame.childIndex = 0;
       frame.childDocuments = [];
       frame.phase = "children";
@@ -6569,14 +6673,16 @@ function renderSupportedSchema(schema, indent) {
       case "integer":
       case "boolean":
       case "null":
-        finish(typeDocument(renderConstrainedScalar(node, node.type)));
+        finish(typeDocument(renderConstrainedScalar$1(node, node.type)));
         break;
       case "array":
-        if (node.items === void 0) {
-          finish(typeDocument("JsonValue[]"));
-        } else {
+        if (node.items === void 0) finish(typeDocument("JsonValue[]"));
+        else {
           frame.kind = "array";
-          frame.children = [{ node: node.items, indent: frame.indent }];
+          frame.children = [{
+            node: node.items,
+            indent: frame.indent
+          }];
           frame.childIndex = 0;
           frame.childDocuments = [];
           frame.phase = "children";
@@ -6585,12 +6691,14 @@ function renderSupportedSchema(schema, indent) {
       case "object": {
         const open = node.additionalProperties !== false;
         const entries = Object.entries(node.properties ?? {});
-        if (entries.length === 0) {
-          finish(typeDocument(open ? "Record<string, JsonValue>" : "Record<string, never>"));
-        } else {
+        if (entries.length === 0) finish(typeDocument(open ? "Record<string, JsonValue>" : "Record<string, never>"));
+        else {
           frame.kind = "object";
           frame.entries = entries;
-          frame.children = entries.map(([, child]) => ({ node: child, indent: frame.indent + 1 }));
+          frame.children = entries.map(([, child]) => ({
+            node: child,
+            indent: frame.indent + 1
+          }));
           frame.childIndex = 0;
           frame.childDocuments = [];
           frame.phase = "children";
@@ -6613,19 +6721,17 @@ function jsonSchemaToTs(schema, indent = 0) {
   }
 }
 function renderSdkInstructions(programFormat) {
-  const programDescription = programFormat === "function-body" ? "the body of an async TypeScript function (erasable syntax only \u2014 no `enum` or namespaces; type annotations are advisory, the code runs type-stripped)" : "the program to execute";
   return `## Writing code for run_code
 
-\`run_code\` takes two required arguments: \`code\`, ${programDescription}, and \`description\`, a short summary of what the program does. The declarations below are SDK bindings for this program. A declaration does not make its name a directly callable tool; only names supplied as separate tool schemas may be called directly.`;
+\`run_code\` takes two required arguments: \`code\`, ${programFormat === "function-body" ? "the body of an async TypeScript function (erasable syntax only — no `enum` or namespaces; type annotations are advisory, the code runs type-stripped)" : "the program to execute"}, and \`description\`, a short summary of what the program does. The declarations below are SDK bindings for this program. A declaration does not make its name a directly callable tool; only names supplied as separate tool schemas may be called directly.`;
 }
 function renderSdkProgramInstructions(programFormat) {
-  const outputInstruction = programFormat === "function-body" ? "Emit results with `return` and/or `console.log(...)`. Only what you print or return is program output." : "Only values emitted as program output enter the conversation.";
   return `Inside the program:
 
-- Call tools as \`await tools.name(args)\` \u2014 quoted access for exotic names: \`tools["my-tool"](args)\`. Every call resolves to the tool's typed canonical JSON value. Tool arguments must be lossless JSON.
-- A FAILED tool call rejects with \`ToolCallError\`, whose \`toolName\` identifies the failed tool and whose \`message\` is human-readable \u2014 \`try/catch\` it to handle and continue.
+- Call tools as \`await tools.name(args)\` — quoted access for exotic names: \`tools["my-tool"](args)\`. Every call resolves to the tool's typed canonical JSON value. Tool arguments must be lossless JSON.
+- A FAILED tool call rejects with \`ToolCallError\`, whose \`toolName\` identifies the failed tool and whose \`message\` is human-readable — \`try/catch\` it to handle and continue.
 - Independent read-only calls MAY overlap under \`Promise.all\` (safe calls run concurrently; mutating calls run alone, in submission order). Sequence dependent work with \`await\`.
-- ${outputInstruction} A successful tool result containing an image is attached after the run so you can inspect it on the next step; every other intermediate result stays out of the conversation, so extract just what you need.
+- ${programFormat === "function-body" ? "Emit results with `return` and/or `console.log(...)`. Only what you print or return is program output." : "Only values emitted as program output enter the conversation."} A successful tool result containing an image is attached after the run so you can inspect it on the next step; every other intermediate result stays out of the conversation, so extract just what you need.
 
 Program-only SDK bindings:`;
 }
@@ -6643,32 +6749,38 @@ function renderBashExample(schemas, programFormat) {
   const needsDescription = required.includes("description");
   if (needsDescription && !acceptsExampleString(parameters.properties?.description, "Show current directory")) return "";
   const description = needsDescription ? "description: 'Show current directory', " : "";
-  const program = programFormat === "function-body" ? `return await tools.bash({ ${description}command: 'pwd' })` : `console.log(await tools.bash({ ${description}command: 'pwd' }))`;
   return ` When no separate \`bash\` schema is supplied, invoke a declared \`bash\` binding inside \`run_code\`:
 
-\`run_code({ code: "${program}", description: "Show current directory" })\``;
+\`run_code({ code: "${programFormat === "function-body" ? `return await tools.bash({ ${description}command: 'pwd' })` : `console.log(await tools.bash({ ${description}command: 'pwd' }))`}", description: "Show current directory" })\``;
 }
 function renderToolsSdk(schemas, programFormat = "function-body") {
   const sorted = [...schemas].sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
   const argsMembers = [];
   const outputMembers = [];
   for (const schema of sorted) {
-    argsMembers.push(...docLines(schema.description, 1));
-    argsMembers.push(`${pad(1)}${renderKey(schema.name)}: ${jsonSchemaToTs(schema.parameters, 1)};`);
-    outputMembers.push(`${pad(1)}${renderKey(schema.name)}: ${jsonSchemaToTs(schema.output, 1)};`);
+    argsMembers.push(...docLines$1(schema.description, 1));
+    argsMembers.push(`${pad$1(1)}${renderKey(schema.name)}: ${jsonSchemaToTs(schema.parameters, 1)};`);
+    outputMembers.push(`${pad$1(1)}${renderKey(schema.name)}: ${jsonSchemaToTs(schema.output, 1)};`);
   }
-  const argsMap = `interface ToolArgsMap {${argsMembers.length > 0 ? `
-${argsMembers.join("\n")}
-` : ""}}`;
-  const outputMap = `interface ToolOutputMap {${outputMembers.length > 0 ? `
-${outputMembers.join("\n")}
-` : ""}}`;
   const declaration = [
-    argsMap,
-    outputMap,
+    `interface ToolArgsMap {${argsMembers.length > 0 ? `
+${argsMembers.join("\n")}
+` : ""}}`,
+    `interface ToolOutputMap {${outputMembers.length > 0 ? `
+${outputMembers.join("\n")}
+` : ""}}`,
     "type ToolName = keyof ToolOutputMap",
-    ["declare class ToolCallError extends Error {", '  readonly name: "ToolCallError";', "  readonly toolName: ToolName;", "}"].join("\n"),
-    ["declare const tools: {", "  [K in ToolName]: (args: ToolArgsMap[K]) => Promise<ToolOutputMap[K]>;", "}"].join("\n")
+    [
+      "declare class ToolCallError extends Error {",
+      '  readonly name: "ToolCallError";',
+      "  readonly toolName: ToolName;",
+      "}"
+    ].join("\n"),
+    [
+      "declare const tools: {",
+      "  [K in ToolName]: (args: ToolArgsMap[K]) => Promise<ToolOutputMap[K]>;",
+      "}"
+    ].join("\n")
   ].join("\n\n");
   const jsonValue = "type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue }";
   const instructions = renderSdkInstructions(programFormat);
@@ -6683,11 +6795,9 @@ ${jsonValue}
 ${declaration}
 \`\`\``;
 }
-
-// ../ABE-Project/deepseek-harness/packages/core/tools/src/py-types.ts
-var IDENTIFIER2 = /^[\p{XID_Start}_]\p{XID_Continue}*$/u;
+var IDENTIFIER = /^[\p{XID_Start}_]\p{XID_Continue}*$/u;
 function isBareIdentifier(name2) {
-  return IDENTIFIER2.test(name2) && name2.normalize("NFKC") === name2;
+  return IDENTIFIER.test(name2) && name2.normalize("NFKC") === name2;
 }
 var RESERVED = /* @__PURE__ */ new Set([
   "False",
@@ -6725,13 +6835,16 @@ var RESERVED = /* @__PURE__ */ new Set([
   "while",
   "with",
   "yield",
-  // Not a keyword, but CPython refuses to ASSIGN it at compile time
-  // (`SyntaxError: cannot assign to __debug__`), which is what a TypedDict
-  // field, a parameter name, and a keyword argument all are.
   "__debug__"
 ]);
-var TYPING_ORDER = ["Any", "Literal", "NotRequired", "Protocol", "TypedDict"];
-function pad2(indent) {
+var TYPING_ORDER = [
+  "Any",
+  "Literal",
+  "NotRequired",
+  "Protocol",
+  "TypedDict"
+];
+function pad(indent) {
   return "    ".repeat(indent);
 }
 var UNPRINTABLE = /[\u0000-\u0008\u000e-\u001f\u007f-\u009f]/g;
@@ -6742,11 +6855,11 @@ function describe(schema) {
   const collapsed = description.replace(/\s+/g, " ").replace(UNPRINTABLE, (char) => `\\x${char.charCodeAt(0).toString(16).padStart(2, "0")}`).replace(LONE_SURROGATE, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`).trim();
   return collapsed.length === 0 ? void 0 : collapsed;
 }
-function docLines2(description, indent) {
+function docLines(description, indent) {
   const collapsed = describe({ description });
   if (collapsed === void 0) return [];
   const escaped = collapsed.replaceAll("\\", "\\\\").replaceAll('"', '\\"');
-  return [`${pad2(indent)}"""${escaped}"""`];
+  return [`${pad(indent)}"""${escaped}"""`];
 }
 function camelCase(raw) {
   const joined = raw.split(/[^\p{XID_Continue}]+|_+/u).filter((part) => part.length > 0).map((part) => `${part.charAt(0).toUpperCase()}${part.slice(1)}`).join("").normalize("NFKC");
@@ -6778,12 +6891,10 @@ function pyScalar(value) {
   if (value === true) return "True";
   if (value === false) return "False";
   if (typeof value === "string") return JSON.stringify(value);
-  if (typeof value === "number" && Number.isInteger(value) && !Number.isSafeInteger(value)) {
-    return BigInt(value).toString();
-  }
+  if (typeof value === "number" && Number.isInteger(value) && !Number.isSafeInteger(value)) return BigInt(value).toString();
   return String(value);
 }
-function renderConstrainedScalar2(node, broad, state) {
+function renderConstrainedScalar(node, broad, state) {
   if (node.const !== void 0) {
     state.typing.add("Literal");
     return `Literal[${pyScalar(node.const)}]`;
@@ -6795,7 +6906,16 @@ function renderConstrainedScalar2(node, broad, state) {
   return broad;
 }
 function renderType(schema, className, state) {
-  const newFrame = (schema2, className2, listDepth) => ({ schema: schema2, className: className2, phase: "start", listDepth, children: [], childIndex: 0, childTypes: [], entries: [] });
+  const newFrame = (schema2, className2, listDepth) => ({
+    schema: schema2,
+    className: className2,
+    phase: "start",
+    listDepth,
+    children: [],
+    childIndex: 0,
+    childTypes: [],
+    entries: []
+  });
   try {
     assertSupportedJsonSchema(schema);
     const frames = [newFrame(schema, className, 0)];
@@ -6819,9 +6939,7 @@ function renderType(schema, className, state) {
         }
         if (frame.kind === "oneOf") {
           let union = "";
-          for (const [index, childType] of frame.childTypes.entries()) {
-            union = index === 0 ? childType : `${union} | ${childType}`;
-          }
+          for (const [index, childType] of frame.childTypes.entries()) union = index === 0 ? childType : `${union} | ${childType}`;
           finish(union);
           continue;
         }
@@ -6840,18 +6958,15 @@ function renderType(schema, className, state) {
           if (entry === void 0 || fieldType === void 0) throw new Error("missing typeddict field type");
           const [field, fieldSchema] = entry;
           const description = describe(fieldSchema);
-          if (description !== void 0) lines.push(`${pad2(1)}# ${description}`);
-          if (required.has(field)) {
-            lines.push(`${pad2(1)}${field}: ${fieldType}`);
-          } else {
+          if (description !== void 0) lines.push(`${pad(1)}# ${description}`);
+          if (required.has(field)) lines.push(`${pad(1)}${field}: ${fieldType}`);
+          else {
             state.typing.add("NotRequired");
-            lines.push(`${pad2(1)}${field}: NotRequired[${fieldType}]`);
+            lines.push(`${pad(1)}${field}: NotRequired[${fieldType}]`);
           }
         }
-        if (node2.additionalProperties !== false) {
-          lines.push(`${pad2(1)}# Additional keys beyond those declared are allowed.`);
-        }
-        if (lines.length === 1) lines.push(`${pad2(1)}pass`);
+        if (node2.additionalProperties !== false) lines.push(`${pad(1)}# Additional keys beyond those declared are allowed.`);
+        if (lines.length === 1) lines.push(`${pad(1)}pass`);
         state.classes.push(lines.join("\n"));
         finish(name2);
         continue;
@@ -6860,7 +6975,11 @@ function renderType(schema, className, state) {
       const node = frame.schema;
       if (node.oneOf !== void 0) {
         frame.kind = "oneOf";
-        frame.children = node.oneOf.map((branch, index) => ({ schema: branch, className: childClassName(frame.className, `${index + 1}`), listDepth: frame.listDepth }));
+        frame.children = node.oneOf.map((branch, index) => ({
+          schema: branch,
+          className: childClassName(frame.className, `${index + 1}`),
+          listDepth: frame.listDepth
+        }));
         continue;
       }
       if (node.type === void 0) {
@@ -6870,21 +6989,21 @@ function renderType(schema, className, state) {
       }
       switch (node.type) {
         case "string":
-          finish(renderConstrainedScalar2(node, "str", state));
+          finish(renderConstrainedScalar(node, "str", state));
           break;
         case "number":
-          finish(renderConstrainedScalar2(node, "float", state));
+          finish(renderConstrainedScalar(node, "float", state));
           break;
         case "integer":
-          finish(renderConstrainedScalar2(node, "int", state));
+          finish(renderConstrainedScalar(node, "int", state));
           break;
         case "boolean":
-          finish(renderConstrainedScalar2(node, "bool", state));
+          finish(renderConstrainedScalar(node, "bool", state));
           break;
         case "null":
           finish("None");
           break;
-        case "array": {
+        case "array":
           if (node.items === void 0) {
             state.typing.add("Any");
             finish("list[Any]");
@@ -6896,9 +7015,12 @@ function renderType(schema, className, state) {
             break;
           }
           frame.kind = "array";
-          frame.children = [{ schema: node.items, className: frame.className, listDepth: frame.listDepth + 1 }];
+          frame.children = [{
+            schema: node.items,
+            className: frame.className,
+            listDepth: frame.listDepth + 1
+          }];
           break;
-        }
         case "object": {
           const entries = Object.entries(node.properties ?? {});
           if (className === "" || !entries.every(([name2]) => isBareIdentifier(name2) && !RESERVED.has(name2) && !(name2.startsWith("__") && !name2.endsWith("__")))) {
@@ -6916,14 +7038,17 @@ function renderType(schema, className, state) {
           frame.allocated = allocateClassName(frame.className, state);
           state.typing.add("TypedDict");
           frame.entries = entries;
-          frame.children = entries.map(([field, child]) => ({ schema: child, className: childClassName(frame.allocated ?? "", camelCase(field)), listDepth: 1 }));
+          frame.children = entries.map(([field, child]) => ({
+            schema: child,
+            className: childClassName(frame.allocated ?? "", camelCase(field)),
+            listDepth: 1
+          }));
           break;
         }
         /* v8 ignore next 4 -- assertSupportedJsonSchema narrowed this closed type union. */
-        default: {
+        default:
           state.typing.add("Any");
           finish("Any");
-        }
       }
     }
     return result ?? "Any";
@@ -6934,57 +7059,58 @@ function renderType(schema, className, state) {
 }
 var SDK_INSTRUCTIONS = `## Writing code for run_code
 
-\`run_code\` takes two required arguments: \`code\`, the program to execute, and \`description\`, a short summary of what the program does. At run time exactly two of the names declared below are bound: \`tools\` and \`ToolCallError\`. Everything else is a STATIC STUB describing argument and return types \u2014 in particular the \`TypedDict\` classes do NOT exist at run time, so build arguments as plain \`dict\`/\`list\` JSON values: \`await tools.name({"field": 1})\`, never \`FooArgs(field=1)\`, which raises \`NameError\`. Inside the program:
+\`run_code\` takes two required arguments: \`code\`, the program to execute, and \`description\`, a short summary of what the program does. At run time exactly two of the names declared below are bound: \`tools\` and \`ToolCallError\`. Everything else is a STATIC STUB describing argument and return types — in particular the \`TypedDict\` classes do NOT exist at run time, so build arguments as plain \`dict\`/\`list\` JSON values: \`await tools.name({"field": 1})\`, never \`FooArgs(field=1)\`, which raises \`NameError\`. Inside the program:
 
-- Call tools as \`await tools.name(args)\` \u2014 subscript access for exotic, reserved, or underscore-leading names: \`await tools["my-tool"](args)\`. Every call resolves to the tool's typed canonical JSON value (each method's return type below). Tool arguments must be lossless JSON.
-- A FAILED tool call raises \`ToolCallError\`, whose \`toolName\` identifies the failed tool and whose message is human-readable \u2014 wrap in \`try/except\` to handle and continue.
+- Call tools as \`await tools.name(args)\` — subscript access for exotic, reserved, or underscore-leading names: \`await tools["my-tool"](args)\`. Every call resolves to the tool's typed canonical JSON value (each method's return type below). Tool arguments must be lossless JSON.
+- A FAILED tool call raises \`ToolCallError\`, whose \`toolName\` identifies the failed tool and whose message is human-readable — wrap in \`try/except\` to handle and continue.
 - Independent read-only calls MAY overlap under \`asyncio.gather\` (safe calls run concurrently; mutating calls run alone, in submission order). Sequence dependent work with \`await\`.
 - Only values emitted as program output enter the conversation. A successful tool result containing an image is attached after the run so you can inspect it on the next step; every other intermediate result stays out of the conversation, so extract just what you need.
 
 The available tools:`;
 function renderToolsSdkPy(schemas) {
   const sorted = [...schemas].sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
-  const state = { classes: [], usedClassNames: /* @__PURE__ */ new Set(), nextClassCounter: /* @__PURE__ */ new Map(), typing: /* @__PURE__ */ new Set(["Protocol"]) };
+  const state = {
+    classes: [],
+    usedClassNames: /* @__PURE__ */ new Set(),
+    nextClassCounter: /* @__PURE__ */ new Map(),
+    typing: /* @__PURE__ */ new Set(["Protocol"])
+  };
   const members = [];
   let statements = 0;
   for (const schema of sorted) {
     const argType = renderType(schema.parameters, `${camelCase(schema.name)}Args`, state);
     const outputType = renderType(schema.output, `${camelCase(schema.name)}Output`, state);
     if (isBareIdentifier(schema.name) && !RESERVED.has(schema.name) && !schema.name.startsWith("_")) {
-      const doc = docLines2(schema.description, 2);
-      members.push(doc.length > 0 ? `${pad2(1)}async def ${schema.name}(self, args: ${argType}) -> ${outputType}:` : `${pad2(1)}async def ${schema.name}(self, args: ${argType}) -> ${outputType}: ...`);
+      const doc = docLines(schema.description, 2);
+      members.push(doc.length > 0 ? `${pad(1)}async def ${schema.name}(self, args: ${argType}) -> ${outputType}:` : `${pad(1)}async def ${schema.name}(self, args: ${argType}) -> ${outputType}: ...`);
       members.push(...doc);
       statements += 1;
     } else {
-      members.push(`${pad2(1)}# tools[${JSON.stringify(schema.name)}](args: ${argType}) -> ${outputType}`);
+      members.push(`${pad(1)}# tools[${JSON.stringify(schema.name)}](args: ${argType}) -> ${outputType}`);
       const description = describe(schema);
-      if (description !== void 0) members.push(`${pad2(1)}#   ${description}`);
+      if (description !== void 0) members.push(`${pad(1)}#   ${description}`);
     }
   }
-  const bodyLines = statements > 0 ? members : [`${pad2(1)}pass`, ...members];
-  const body = bodyLines.join("\n");
+  const body = (statements > 0 ? members : [`${pad(1)}pass`, ...members]).join("\n");
   const imports = TYPING_ORDER.filter((symbol) => state.typing.has(symbol));
   const classBlock = state.classes.length > 0 ? `${state.classes.join("\n\n")}
 
 ` : "";
-  const errorDeclaration = "class ToolCallError(Exception):\n    toolName: str";
-  const declaration = `from typing import ${imports.join(", ")}
+  return `${SDK_INSTRUCTIONS}
 
-${errorDeclaration}
+\`\`\`python
+${`from typing import ${imports.join(", ")}
+
+class ToolCallError(Exception):
+    toolName: str
 
 ${classBlock}class Tools(Protocol):
 ${body}
 
-tools: Tools`;
-  return `${SDK_INSTRUCTIONS}
-
-\`\`\`python
-${declaration}
+tools: Tools`}
 \`\`\``;
 }
-
-// ../ABE-Project/deepseek-harness/packages/core/tools/src/index.ts
-var PTC_ONLY_INSTRUCTION = `\`${RUN_CODE_NAME}\` is the only tool you can call directly \u2014 a tool call naming any other tool fails. Reach every tool the SDK declares below from inside the program.`;
+var PTC_ONLY_INSTRUCTION = `\`${RUN_CODE_NAME}\` is the only tool you can call directly — a tool call naming any other tool fails. Reach every tool the SDK declares below from inside the program.`;
 var SDK_RENDERERS = {
   typescript: renderToolsSdk,
   python: renderToolsSdkPy
@@ -6994,16 +7120,13 @@ var TOOL_ABORTED = "ABORTED";
 var TOOL_ABORTED_BEFORE_DISPATCH = "ABORTED_BEFORE_DISPATCH";
 var ToolNotFoundError = class extends HarnessError {
   /**
-   * @param toolName - the name the caller asked for.
-   * @param reachableFrom - how the model reaches this tool instead, when the
-   *   name IS visible and only the presentation denies calling it directly.
-   *   Omitted for a name that is registered nowhere.
-   */
+  * @param toolName - the name the caller asked for.
+  * @param reachableFrom - how the model reaches this tool instead, when the
+  *   name IS visible and only the presentation denies calling it directly.
+  *   Omitted for a name that is registered nowhere.
+  */
   constructor(toolName, reachableFrom) {
-    super(
-      reachableFrom === void 0 ? `unknown tool "${toolName}"` : `unknown tool "${toolName}": ${reachableFrom}`,
-      "UNKNOWN_TOOL"
-    );
+    super(reachableFrom === void 0 ? `unknown tool "${toolName}"` : `unknown tool "${toolName}": ${reachableFrom}`, "UNKNOWN_TOOL");
     this.name = "ToolNotFoundError";
   }
 };
@@ -7022,9 +7145,7 @@ function projectionError(toolName, projector, error) {
 function snapshotProjection(toolName, projector, candidate) {
   try {
     const detached = snapshotJsonValue(candidate);
-    if (detached === void 0) {
-      throw new ToolOutputError(toolName, [`output.${projector} returned non-lossless JSON`]);
-    }
+    if (detached === void 0) throw new ToolOutputError(toolName, [`output.${projector} returned non-lossless JSON`]);
     return detached;
   } catch (error) {
     if (error instanceof ToolOutputError) throw error;
@@ -7044,9 +7165,7 @@ function snapshotToolValue(toolName, candidate) {
 function errorMessage2(error) {
   try {
     if (error instanceof Error) return error.message;
-    if (typeof error === "object" && error !== null && "message" in error && typeof error.message === "string") {
-      return error.message;
-    }
+    if (typeof error === "object" && error !== null && "message" in error && typeof error.message === "string") return error.message;
     return String(error);
   } catch {
     return "<unprintable thrown value>";
@@ -7058,16 +7177,17 @@ function failureMessageFromContent(content) {
 }
 function materializePresentation(candidate) {
   const detached = snapshotJsonValue(candidate);
-  if (detached === void 0) {
-    throw new TypeError("tool result must be losslessly JSON-serializable");
-  }
+  if (detached === void 0) throw new TypeError("tool result must be losslessly JSON-serializable");
   return deepFreeze(detached);
 }
 function errorInfo(error) {
   try {
-    return error instanceof HarnessError ? { name: error.name, code: error.code } : void 0;
+    return error instanceof HarnessError ? {
+      name: error.name,
+      code: error.code
+    } : void 0;
   } catch {
-    return void 0;
+    return;
   }
 }
 var ToolLayer = class {
@@ -7075,13 +7195,13 @@ var ToolLayer = class {
   restrictions = new AnonymousEntries();
   guards = new AnonymousEntries();
   /**
-   * Presentation this scope's agent declared for itself, shadowing the
-   * deployment default. One cell rather than an entry table: two answers to
-   * "which form does the model see" is a contradiction, not a merge.
-   */
+  * Presentation this scope's agent declared for itself, shadowing the
+  * deployment default. One cell rather than an entry table: two answers to
+  * "which form does the model see" is a contradiction, not a merge.
+  */
   mode;
   constructor(scope) {
-    this.tools = new NamedEntries((name2) => new Error(scope === void 0 ? `tool "${name2}" is already registered (for a per-agent variant, register through that agent's \`agent.ctx\` instead)` : `tool "${name2}" is already registered in this scope`));
+    this.tools = new NamedEntries((name2) => /* @__PURE__ */ new Error(scope === void 0 ? `tool "${name2}" is already registered (for a per-agent variant, register through that agent's \`agent.ctx\` instead)` : `tool "${name2}" is already registered in this scope`));
   }
   /** Whether every contribution table in this aggregate layer is empty. */
   isEmpty() {
@@ -7089,9 +7209,7 @@ var ToolLayer = class {
   }
   /** Whether every compiled restriction in this layer admits a global tool name. */
   admits(name2) {
-    for (const filter of this.restrictions.values()) {
-      if (filter.allow !== void 0 && !filter.allow.has(name2) || filter.deny !== void 0 && filter.deny.has(name2)) return false;
-    }
+    for (const filter of this.restrictions.values()) if (filter.allow !== void 0 && !filter.allow.has(name2) || filter.deny !== void 0 && filter.deny.has(name2)) return false;
     return true;
   }
   /** First monotonic denial from this layer's live guard registrations. */
@@ -7100,14 +7218,11 @@ var ToolLayer = class {
       const reason = guard(exec);
       if (reason !== void 0) return reason;
     }
-    return void 0;
   }
 };
 function resolveMaxParallelSubCalls(value) {
   const maxParallelSubCalls = value ?? 10;
-  if (!Number.isInteger(maxParallelSubCalls) || maxParallelSubCalls < 1) {
-    throw new Error("maxParallelSubCalls must be a positive integer");
-  }
+  if (!Number.isInteger(maxParallelSubCalls) || maxParallelSubCalls < 1) throw new Error("maxParallelSubCalls must be a positive integer");
   return maxParallelSubCalls;
 }
 var ToolRuntime = class extends Service {
@@ -7133,21 +7248,18 @@ var ToolRuntime = class extends Service {
   contentFinalizers = /* @__PURE__ */ new WeakMap();
   /** Execution-prepared content installed before post-execute policy. */
   contentProjectors = /* @__PURE__ */ new WeakMap();
-  layers = new ScopedLayers(
-    (scope) => new ToolLayer(scope),
-    () => {
-      this.ctx.emit("tools/change");
-    }
-  );
+  layers = new ScopedLayers((scope) => new ToolLayer(scope), () => {
+    this.ctx.emit("tools/change");
+  });
   /** Presentation for scopes that declare none; {@link presentAs} shadows it per scope. */
   defaultMode;
   maxParallelSubCalls;
   /**
-   * Reserved presentation transport, kept outside the filterable registration
-   * layers. Built on first need rather than at construction: which agents run
-   * a PTC mode is no longer known when the service is constructed, and the
-   * transport owns its PTC call tracking and state-owner registrations.
-   */
+  * Reserved presentation transport, kept outside the filterable registration
+  * layers. Built on first need rather than at construction: which agents run
+  * a PTC mode is no longer known when the service is constructed, and the
+  * transport owns its PTC call tracking and state-owner registrations.
+  */
   ptcTransport;
   ptcContext;
   constructor(ctx, config = {}) {
@@ -7162,45 +7274,42 @@ var ToolRuntime = class extends Service {
     }
   }
   /**
-   * The prompt statement of the `ptc` executor collapse, registered wherever
-   * {@link sdkSection} is and rendering empty outside an effective `ptc`.
-   *
-   * Every tool contributes its own guidance section naming its tool, none of
-   * them qualify how that tool is reached, and they all render before the SDK.
-   * Without this the model reads a catalog of tools it is told to use and no
-   * statement that only `run_code` may be called, so it emits a native call,
-   * receives `UNKNOWN_TOOL` for a tool the prompt just declared, and concludes
-   * the deployment is inconsistent. Its order places the rule before that
-   * guidance rather than after it.
-   *
-   * Native scopes render no instruction.
-   * @returns the section registration.
-   */
+  * The prompt statement of the `ptc` executor collapse, registered wherever
+  * {@link sdkSection} is and rendering empty outside an effective `ptc`.
+  *
+  * Every tool contributes its own guidance section naming its tool, none of
+  * them qualify how that tool is reached, and they all render before the SDK.
+  * Without this the model reads a catalog of tools it is told to use and no
+  * statement that only `run_code` may be called, so it emits a native call,
+  * receives `UNKNOWN_TOOL` for a tool the prompt just declared, and concludes
+  * the deployment is inconsistent. Its order places the rule before that
+  * guidance rather than after it.
+  *
+  * Native scopes render no instruction.
+  * @returns the section registration.
+  */
   collapseSection() {
     return {
       name: "tools:ptc-only",
       order: this.ctx.systemPrompt.getSectionOrder("PTC_ONLY"),
-      // The SAME predicate the executor denies by, so the prompt cannot state
-      // a rule the registry does not enforce (see `collapses`).
       text: (context) => this.modeFor(context.scope) === "ptc" ? PTC_ONLY_INSTRUCTION : ""
     };
   }
   /**
-   * The generated-SDK prompt section, registered globally by a PTC mode
-   * deployment and per scope by {@link presentAs}.
-   *
-   * The body regenerates from the CALLING scope, and renders empty for an
-   * agent presenting natively — an agent that opted out under a PTC mode
-   * deployment still sees the global registration, and an empty section is
-   * dropped from the rendered prompt.
-   * @returns the section registration.
-   */
+  * The generated-SDK prompt section, registered globally by a PTC mode
+  * deployment and per scope by {@link presentAs}.
+  *
+  * The body regenerates from the CALLING scope, and renders empty for an
+  * agent presenting natively — an agent that opted out under a PTC mode
+  * deployment still sees the global registration, and an empty section is
+  * dropped from the rendered prompt.
+  * @returns the section registration.
+  */
   sdkSection() {
     return {
       name: "tools:sdk",
       order: this.ctx.systemPrompt.getSectionOrder("TOOLS_SDK"),
       interpolate: false,
-      // Regenerate from the calling scope's visible tools in stable order.
       text: (context) => {
         const mode = this.modeFor(context.scope);
         if (mode === "native") return "";
@@ -7212,11 +7321,11 @@ var ToolRuntime = class extends Service {
     };
   }
   /**
-   * The presentation one scope's agent sees: its own declaration, else the
-   * deployment default.
-   * @param scope - the calling agent, or undefined for the global view.
-   * @returns the resolved presentation mode.
-   */
+  * The presentation one scope's agent sees: its own declaration, else the
+  * deployment default.
+  * @param scope - the calling agent, or undefined for the global view.
+  * @returns the resolved presentation mode.
+  */
   modeFor(scope) {
     const layers = this.layers.chainLayers(scope);
     for (let index = layers.length - 1; index >= 0; index -= 1) {
@@ -7226,14 +7335,14 @@ var ToolRuntime = class extends Service {
     return this.defaultMode;
   }
   /**
-   * The reserved `run_code` transport, built on first need.
-   *
-   * It never enters the global layer: per-agent restrictions must not remove
-   * it, and a scoped registration must not shadow it. The visibility resolver
-   * appends it after resolving the filterable global/scoped capability layers,
-   * and only for scopes whose mode actually presents it.
-   * @returns the shared transport definition.
-   */
+  * The reserved `run_code` transport, built on first need.
+  *
+  * It never enters the global layer: per-agent restrictions must not remove
+  * it, and a scoped registration must not shadow it. The visibility resolver
+  * appends it after resolving the filterable global/scoped capability layers,
+  * and only for scopes whose mode actually presents it.
+  * @returns the shared transport definition.
+  */
   requirePtcTransport() {
     this.ptcTransport ??= createRunCodeTool(this, {
       resolveWorkingDirectory: async (exec) => {
@@ -7249,9 +7358,6 @@ var ToolRuntime = class extends Service {
         if (policy === void 0) throw new Error("dsh-tools: confined PTC runtime requires sandboxPolicy");
         return policy.resolve(exec.agent === void 0 ? {} : { session: exec.agent.session });
       },
-      // The language-aware description/parameters getters read the runtime
-      // without demanding one, so a native-default process can still project
-      // the transport for an agent that chose code.
       peekRuntime: () => this.ctx.get("ptcRuntime"),
       maxParallel: this.maxParallelSubCalls,
       shapeDispatchLog: (dispatch) => this.shapeDispatchLog(dispatch)
@@ -7259,79 +7365,67 @@ var ToolRuntime = class extends Service {
     return this.ptcTransport;
   }
   /**
-   * Present the calling scope's tools in `mode` instead of the deployment
-   * default. Nearest scope on the chain wins, so a preset's standing
-   * declaration covers every agent joined under it.
-   *
-   * Scoped only, and one declaration per scope: this is how an agent preset
-   * composes PTC mode agents beside native ones in the same process, and a
-   * process-global override would be the `mode` config field instead.
-   * @param mode - the presentation the covered agents' models see.
-   * @returns the exact disposer that restores the deployment default.
-   */
+  * Present the calling scope's tools in `mode` instead of the deployment
+  * default. Nearest scope on the chain wins, so a preset's standing
+  * declaration covers every agent joined under it.
+  *
+  * Scoped only, and one declaration per scope: this is how an agent preset
+  * composes PTC mode agents beside native ones in the same process, and a
+  * process-global override would be the `mode` config field instead.
+  * @param mode - the presentation the covered agents' models see.
+  * @returns the exact disposer that restores the deployment default.
+  */
   presentAs(mode) {
     const ctx = this.ctx;
-    if (scopeOf(ctx) === void 0) {
-      throw new Error("tools.presentAs() requires a scoped context (agent.ctx): a context-global presentation is the `mode` config field on the tools row");
-    }
-    const dispose = ctx.effect(function* () {
-      yield this.layers.effect(
-        ctx,
-        (layer) => {
-          if (layer.mode !== void 0) {
-            throw new Error(`tools.presentAs("${mode}") conflicts with "${layer.mode}" already declared for this scope; one composition selects one presentation`);
-          }
-          layer.mode = mode;
-          return () => {
-            layer.mode = void 0;
-          };
-        },
-        { label: "tools.presentAs()" }
-      );
+    if (scopeOf(ctx) === void 0) throw new Error("tools.presentAs() requires a scoped context (agent.ctx): a context-global presentation is the `mode` config field on the tools row");
+    return ctx.effect(function* () {
+      yield this.layers.effect(ctx, (layer) => {
+        if (layer.mode !== void 0) throw new Error(`tools.presentAs("${mode}") conflicts with "${layer.mode}" already declared for this scope; one composition selects one presentation`);
+        layer.mode = mode;
+        return () => {
+          layer.mode = void 0;
+        };
+      }, { label: "tools.presentAs()" });
       if (mode !== "native") {
         yield ctx.systemPrompt.section(this.collapseSection());
         yield ctx.systemPrompt.section(this.sdkSection());
       }
     }.bind(this), "tools.presentAs()");
-    return dispose;
   }
   /**
-   * Build one scope's wire schemas and names for prompt-order validation.
-   * Restrictions do not make known tools invalid, but a mode collapse does.
-   */
+  * Build one scope's wire schemas and names for prompt-order validation.
+  * Restrictions do not make known tools invalid, but a mode collapse does.
+  */
   wireSchemas(scope) {
     const view = this.view(scope);
     const mode = this.modeFor(scope);
-    if (mode === "native") {
-      const schemas2 = [...view.visible.values()].map((definition) => this.schemaOf(definition, false));
-      return { schemas: schemas2, knownNames: [...view.knownNames] };
-    }
+    if (mode === "native") return {
+      schemas: [...view.visible.values()].map((definition) => this.schemaOf(definition, false)),
+      knownNames: [...view.knownNames]
+    };
     this.requirePtcRuntime(mode);
-    const schemas = [...view.visible.values()].map((definition) => this.schemaOf(definition, false));
     return {
-      schemas: schemas.filter((schema) => schema.name === RUN_CODE_NAME),
+      schemas: [...view.visible.values()].map((definition) => this.schemaOf(definition, false)).filter((schema) => schema.name === RUN_CODE_NAME),
       knownNames: [RUN_CODE_NAME]
     };
   }
   /**
-   * Resolve the PTC runtime or throw the actionable misconfiguration error.
-   * Read at use time (assembly / run_code execution), NOT via static
-   * `inject`: an inject entry would hold `ctx.tools` — and every tool plugin
-   * behind it — hostage to a PTC runtime existing even under `mode:
-   * 'native'`.
-   *
-   * Assembly and `run_code` execution read separately, so the language is not
-   * bound to a request. Harmless while one published backend exists — both
-   * reads return the same flavor — but a reload that swapped in a second
-   * language between them would hand a program written against one SDK to the
-   * other. Binding it is deferred until a second backend ships (the first
-   * point it is testable).
-   */
+  * Resolve the PTC runtime or throw the actionable misconfiguration error.
+  * Read at use time (assembly / run_code execution), NOT via static
+  * `inject`: an inject entry would hold `ctx.tools` — and every tool plugin
+  * behind it — hostage to a PTC runtime existing even under `mode:
+  * 'native'`.
+  *
+  * Assembly and `run_code` execution read separately, so the language is not
+  * bound to a request. Harmless while one published backend exists — both
+  * reads return the same flavor — but a reload that swapped in a second
+  * language between them would hand a program written against one SDK to the
+  * other. Binding it is deferred until a second backend ships (the first
+  * point it is testable).
+  */
   requirePtcRuntime(mode) {
     const runtime = this.ctx.get("ptcRuntime");
-    if (!runtime) {
-      throw new Error(`dsh-tools: mode "${mode}" requires a PTC runtime \u2014 load a ctx.ptcRuntime implementation (e.g. @deepseek-ai/dsh-ptc-runtime-node) or set tools mode to "native"`);
-    }
+    if (!runtime) throw new Error(`dsh-tools: mode "${mode}" requires a PTC runtime — load a ctx.ptcRuntime implementation (e.g. @deepseek-ai/dsh-ptc-runtime-node) or set tools mode to "native"`);
     if (!Object.hasOwn(SDK_RENDERERS, runtime.language)) {
       const known = Object.keys(SDK_RENDERERS).map((name2) => JSON.stringify(name2)).join(", ");
       throw new Error(`dsh-tools: no SDK renderer registered for runtime language ${JSON.stringify(runtime.language)} (known: ${known})`);
@@ -7339,82 +7433,59 @@ var ToolRuntime = class extends Service {
     return runtime;
   }
   /**
-   * Register globally or in the calling agent scope. Scoped tools shadow
-   * globals; duplicates within one layer and the reserved `run_code` name fail.
-   * @param definition - tool schema, execution, and optional finalization/presentation callbacks.
-   * @returns the exact disposer that unregisters the tool.
-   */
+  * Register globally or in the calling agent scope. Scoped tools shadow
+  * globals; duplicates within one layer and the reserved `run_code` name fail.
+  * @param definition - tool schema, execution, and optional finalization/presentation callbacks.
+  * @returns the exact disposer that unregisters the tool.
+  */
   register(definition) {
     const name2 = definition.name;
-    const output = definition.output;
-    if (output === void 0 || typeof output !== "object" || typeof output.render !== "function" || output.presentationMeta !== void 0 && typeof output.presentationMeta !== "function") {
-      throw new TypeError(`tool "${name2}" must declare output { schema, render, presentationMeta? }`);
-    }
-    assertSupportedJsonSchema(output.schema);
+    const output2 = definition.output;
+    if (output2 === void 0 || typeof output2 !== "object" || typeof output2.render !== "function" || output2.presentationMeta !== void 0 && typeof output2.presentationMeta !== "function") throw new TypeError(`tool "${name2}" must declare output { schema, render, presentationMeta? }`);
+    assertSupportedJsonSchema(output2.schema);
     const timeoutMs = definition.timeoutMs;
-    if (timeoutMs !== void 0 && (!Number.isFinite(timeoutMs) || timeoutMs <= 0)) {
-      throw new TypeError(`tool "${name2}" timeoutMs must be a positive finite number`);
-    }
-    if (name2 === RUN_CODE_NAME) {
-      throw new Error(`tool name "${RUN_CODE_NAME}" is reserved for the PTC mode presentation transport and cannot be registered or shadowed`);
-    }
-    return this.layers.effect(
-      this.ctx,
-      (layer) => layer.tools.insert(name2, definition),
-      { label: "tools.register()" }
-    );
+    if (timeoutMs !== void 0 && (!Number.isFinite(timeoutMs) || timeoutMs <= 0)) throw new TypeError(`tool "${name2}" timeoutMs must be a positive finite number`);
+    if (name2 === "run_code") throw new Error(`tool name "${RUN_CODE_NAME}" is reserved for the PTC mode presentation transport and cannot be registered or shadowed`);
+    return this.layers.effect(this.ctx, (layer) => layer.tools.insert(name2, definition), { label: "tools.register()" });
   }
   /**
-   * Restrict global tools for the calling agent scope. Empty filters, unknown
-   * names, scope-local names, and reserved transport names fail. Restrictions
-   * intersect; scoped registrations remain visible.
-   * @param filter - global-tool mask: `allow` (keep only) and/or `deny` (remove).
-   * @returns the exact disposer that lifts this restriction.
-   */
+  * Restrict global tools for the calling agent scope. Empty filters, unknown
+  * names, scope-local names, and reserved transport names fail. Restrictions
+  * intersect; scoped registrations remain visible.
+  * @param filter - global-tool mask: `allow` (keep only) and/or `deny` (remove).
+  * @returns the exact disposer that lifts this restriction.
+  */
   restrict(filter) {
     const scope = scopeOf(this.ctx);
-    if (scope === void 0) {
-      throw new Error("tools.restrict() requires a scoped context (agent.ctx): a context-global restriction would mask every agent \u2014 deny the tool for the intended agent instead");
-    }
+    if (scope === void 0) throw new Error("tools.restrict() requires a scoped context (agent.ctx): a context-global restriction would mask every agent — deny the tool for the intended agent instead");
     const allow = filter.allow;
     const deny = filter.deny;
-    if (allow === void 0 && deny === void 0) {
-      throw new Error("tools.restrict({}) is a no-op: pass `allow` and/or `deny` (an empty filter is almost always a materialized-empty-config bug)");
-    }
+    if (allow === void 0 && deny === void 0) throw new Error("tools.restrict({}) is a no-op: pass `allow` and/or `deny` (an empty filter is almost always a materialized-empty-config bug)");
     const compiled = {
       ...allow !== void 0 ? { allow: new Set(allow) } : {},
       ...deny !== void 0 ? { deny: new Set(deny) } : {}
     };
-    if ([...allow ?? [], ...deny ?? []].includes(RUN_CODE_NAME)) {
-      throw new Error(`tools.restrict() cannot name reserved PTC mode presentation transport "${RUN_CODE_NAME}"; restrict end-capability tools instead`);
-    }
+    if ([...allow ?? [], ...deny ?? []].includes("run_code")) throw new Error(`tools.restrict() cannot name reserved PTC mode presentation transport "${RUN_CODE_NAME}"; restrict end-capability tools instead`);
     const known = this.view(scope).restrictableNames;
     const unknown = [...allow ?? [], ...deny ?? []].filter((name2) => !known.has(name2));
-    if (unknown.length > 0) {
-      throw new Error(`tools.restrict() names unknown global tool${unknown.length > 1 ? "s" : ""} ${unknown.map((n) => `"${n}"`).join(", ")}; known global tools: ${[...known].sort().join(", ") || "(none)"}`);
-    }
-    return this.layers.effect(
-      this.ctx,
-      (layer) => layer.restrictions.append(compiled),
-      { label: "tools.restrict()" }
-    );
+    if (unknown.length > 0) throw new Error(`tools.restrict() names unknown global tool${unknown.length > 1 ? "s" : ""} ${unknown.map((n) => `"${n}"`).join(", ")}; known global tools: ${[...known].sort().join(", ") || "(none)"}`);
+    return this.layers.effect(this.ctx, (layer) => layer.restrictions.append(compiled), { label: "tools.restrict()" });
   }
   /**
-   * Register a monotonic guard after the extensible `tools/pre-execute`
-   * waterfall. A plain-context guard applies globally; one registered through
-   * `agent.ctx` applies only to that agent. Any matching guard may deny by
-   * returning a reason, while no guard can force-allow a call another guard
-   * denied. The exact effect disposer is returned for ordered ownership and
-   * HMR cleanup.
-   * @param guard - synchronous check; a returned string denies the execution.
-   * @returns the exact disposer that unregisters the guard.
-   */
+  * Register a monotonic guard after the extensible `tools/pre-execute`
+  * waterfall. A plain-context guard applies globally; one registered through
+  * `agent.ctx` applies only to that agent. Any matching guard may deny by
+  * returning a reason, while no guard can force-allow a call another guard
+  * denied. The exact effect disposer is returned for ordered ownership and
+  * HMR cleanup.
+  * @param guard - synchronous check; a returned string denies the execution.
+  * @returns the exact disposer that unregisters the guard.
+  */
   guard(guard) {
-    return this.layers.effect(
-      this.ctx,
-      (layer) => layer.guards.append(guard),
-      { label: "tools.guard()", notify: false }
-    );
+    return this.layers.effect(this.ctx, (layer) => layer.guards.append(guard), {
+      label: "tools.guard()",
+      notify: false
+    });
   }
   /** First monotonic denial from the global then the scope chain's guard layers, farthest first. */
   guardReason(exec) {
@@ -7425,30 +7496,29 @@ var ToolRuntime = class extends Service {
       const reason = layer.guardReason(exec);
       if (reason !== void 0) return reason;
     }
-    return void 0;
   }
   /**
-   * Resolve every registry fact one scope needs in one layer traversal. The
-   * visible map applies restrictions to the INHERITED surface, then the
-   * scope's own registrations and the reserved presentation transport; the
-   * other sets retain the pre-restriction facts needed by restriction and
-   * prompt-order validation.
-   *
-   * A restriction filters what a scope inherits — the global layer and every
-   * ancestor layer on its chain — and never what its OWN layer registers.
-   * That exemption is what a per-child capability filter has to keep intact:
-   * the delegation runtime registers a child's structured-output tool into the
-   * child's own layer, and a filter naming the capabilities the child may use
-   * must not strip the machinery it answers through.
-   *
-   * Reading the exempt set as "the global layer" instead of "not mine" held
-   * only while every model-facing tool sat in the host composition. Once
-   * presets moved them onto the agent plane they became an ANCESTOR
-   * contribution, so a child's filter silently stopped constraining anything
-   * it was given.
-   * @param scope - the viewing scope (the agent), or undefined for the global view.
-   * @returns the complete derived view for that scope.
-   */
+  * Resolve every registry fact one scope needs in one layer traversal. The
+  * visible map applies restrictions to the INHERITED surface, then the
+  * scope's own registrations and the reserved presentation transport; the
+  * other sets retain the pre-restriction facts needed by restriction and
+  * prompt-order validation.
+  *
+  * A restriction filters what a scope inherits — the global layer and every
+  * ancestor layer on its chain — and never what its OWN layer registers.
+  * That exemption is what a per-child capability filter has to keep intact:
+  * the delegation runtime registers a child's structured-output tool into the
+  * child's own layer, and a filter naming the capabilities the child may use
+  * must not strip the machinery it answers through.
+  *
+  * Reading the exempt set as "the global layer" instead of "not mine" held
+  * only while every model-facing tool sat in the host composition. Once
+  * presets moved them onto the agent plane they became an ANCESTOR
+  * contribution, so a child's filter silently stopped constraining anything
+  * it was given.
+  * @param scope - the viewing scope (the agent), or undefined for the global view.
+  * @returns the complete derived view for that scope.
+  */
   view(scope) {
     const layers = this.layers.chainLayers(scope);
     const own = this.layers.peek(scope);
@@ -7465,42 +7535,42 @@ var ToolRuntime = class extends Service {
       restrictableNames.add(name2);
       if (layers.every((layer) => layer.admits(name2))) visible.set(name2, definition);
     }
-    if (own !== void 0) {
-      for (const [name2, definition] of own.tools.entries()) {
-        knownNames.add(name2);
-        visible.set(name2, definition);
-      }
+    if (own !== void 0) for (const [name2, definition] of own.tools.entries()) {
+      knownNames.add(name2);
+      visible.set(name2, definition);
     }
-    if (this.modeFor(scope) !== "native") {
-      visible.set(RUN_CODE_NAME, this.requirePtcTransport());
-    }
-    return { visible, knownNames, restrictableNames };
+    if (this.modeFor(scope) !== "native") visible.set(RUN_CODE_NAME, this.requirePtcTransport());
+    return {
+      visible,
+      knownNames,
+      restrictableNames
+    };
   }
   /**
-   * Look up a tool as one scope sees it (scoped
-   * shadows global; a restricted-away global reads as absent). Presenters pass
-   * the calling agent so the rendered card matches the definition that
-   * actually executed.
-   * @param name - the tool name as registered.
-   * @param scope - the viewing scope (the agent); omitted = the global view.
-   * @returns the definition the scope resolves, or undefined when none is visible.
-   */
+  * Look up a tool as one scope sees it (scoped
+  * shadows global; a restricted-away global reads as absent). Presenters pass
+  * the calling agent so the rendered card matches the definition that
+  * actually executed.
+  * @param name - the tool name as registered.
+  * @param scope - the viewing scope (the agent); omitted = the global view.
+  * @returns the definition the scope resolves, or undefined when none is visible.
+  */
   get(name2, scope) {
     return this.view(scope).visible.get(name2);
   }
   /**
-   * Resolve the definition that MAY EXECUTE for a call, applying the mode
-   * collapse at the operation boundary that owns it. The registry view
-   * (`get`) is presentation-agnostic; here a MODEL-DIRECT call under `ptc`
-   * may only name the reserved `run_code` transport, while a nested
-   * sub-dispatch (a `parent` token set — the `run_code` SDK calling a tool
-   * it bound) may call any visible tool. Denial surfaces as `UNKNOWN_TOOL`
-   * through the executor, matching an absent definition.
-   * @param name - the tool name as registered.
-   * @param scope - the viewing scope (the agent); omitted = the global view.
-   * @param nested - whether the call is a transport sub-dispatch, not a model-direct call.
-   * @returns the definition that may run, or undefined when the call must be rejected.
-   */
+  * Resolve the definition that MAY EXECUTE for a call, applying the mode
+  * collapse at the operation boundary that owns it. The registry view
+  * (`get`) is presentation-agnostic; here a MODEL-DIRECT call under `ptc`
+  * may only name the reserved `run_code` transport, while a nested
+  * sub-dispatch (a `parent` token set — the `run_code` SDK calling a tool
+  * it bound) may call any visible tool. Denial surfaces as `UNKNOWN_TOOL`
+  * through the executor, matching an absent definition.
+  * @param name - the tool name as registered.
+  * @param scope - the viewing scope (the agent); omitted = the global view.
+  * @param nested - whether the call is a transport sub-dispatch, not a model-direct call.
+  * @returns the definition that may run, or undefined when the call must be rejected.
+  */
   resolveExecution(name2, scope, nested) {
     const tool = this.get(name2, scope);
     if (tool === void 0) return void 0;
@@ -7508,24 +7578,22 @@ var ToolRuntime = class extends Service {
     return tool;
   }
   /**
-   * Project visible definitions onto the allowlisted model-facing schema fields,
-   * excluding execution and presentation callbacks.
-   * @param scope - the viewing scope (the agent); omitted = the global view.
-   * @returns one deep-cloned schema per visible tool.
-   */
+  * Project visible definitions onto the allowlisted model-facing schema fields,
+  * excluding execution and presentation callbacks.
+  * @param scope - the viewing scope (the agent); omitted = the global view.
+  * @returns one deep-cloned schema per visible tool.
+  */
   schemas(scope) {
     return [...this.view(scope).visible.values()].map((definition) => this.schemaOf(definition, true));
   }
   /** Project visible callable tools onto the generated PTC mode SDK contract. */
   sdkSchemas(scope) {
     return [...this.view(scope).visible.values()].filter((definition) => definition.name !== RUN_CODE_NAME).map((definition) => {
-      const output = snapshotJsonValue(definition.output.schema);
-      if (output === void 0) {
-        throw new Error(`tool "${definition.name}" output schema must be lossless JSON before SDK projection`);
-      }
+      const output2 = snapshotJsonValue(definition.output.schema);
+      if (output2 === void 0) throw new Error(`tool "${definition.name}" output schema must be lossless JSON before SDK projection`);
       return {
         ...this.schemaOf(definition, true),
-        output
+        output: output2
       };
     });
   }
@@ -7533,9 +7601,7 @@ var ToolRuntime = class extends Service {
   schemaOf(definition, detachParameters) {
     const { name: name2, description, parameters, deferLoading } = definition;
     const detached = detachParameters ? snapshotJsonValue(parameters) : parameters;
-    if (detached === void 0) {
-      throw new Error(`tool "${name2}" parameters must be lossless JSON before schema projection`);
-    }
+    if (detached === void 0) throw new Error(`tool "${name2}" parameters must be lossless JSON before schema projection`);
     return {
       name: name2,
       description,
@@ -7544,77 +7610,71 @@ var ToolRuntime = class extends Service {
     };
   }
   /**
-   * Classify a pending call through the caller's visible tool definition. Only
-   * an exact `true` is parallel; unknown, hidden, undeclared, invalid, or
-   * throwing classifiers are exclusive.
-   * @param exec - call name, parsed arguments, and optional agent scope.
-   * @returns the fail-closed scheduling mode.
-   */
+  * Classify a pending call through the caller's visible tool definition. Only
+  * an exact `true` is parallel; unknown, hidden, undeclared, invalid, or
+  * throwing classifiers are exclusive.
+  * @param exec - call name, parsed arguments, and optional agent scope.
+  * @returns the fail-closed scheduling mode.
+  */
   executionMode(exec) {
     const tool = this.resolveExecution(exec.name, exec.agent, exec.parent !== void 0);
     if (!tool?.isConcurrencySafe) return { kind: "exclusive" };
     try {
-      const concurrencySafe = tool.isConcurrencySafe(exec.arguments);
-      return concurrencySafe === true ? { kind: "parallel" } : { kind: "exclusive" };
+      return tool.isConcurrencySafe(exec.arguments) === true ? { kind: "parallel" } : { kind: "exclusive" };
     } catch {
       return { kind: "exclusive" };
     }
   }
   /**
-   * Run the `tools/ptc-dispatch-log` waterfall over one settled sub-dispatch
-   * and return the content the bridge should log on `tool/ptc-dispatch`.
-   * Contained: when a listener throws, the method logs the original settled
-   * content; that failure must not fail the dispatch or omit the settle event. Private:
-   * the ONE consumer is the `run_code` bridge this registry constructs, which
-   * receives it as a capability parameter (the `requireRuntime` idiom) — the
-   * waterfall, not this invoker, is the public extension point.
-   */
+  * Run the `tools/ptc-dispatch-log` waterfall over one settled sub-dispatch
+  * and return the content the bridge should log on `tool/ptc-dispatch`.
+  * Contained: when a listener throws, the method logs the original settled
+  * content; that failure must not fail the dispatch or omit the settle event. Private:
+  * the ONE consumer is the `run_code` bridge this registry constructs, which
+  * receives it as a capability parameter (the `requireRuntime` idiom) — the
+  * waterfall, not this invoker, is the public extension point.
+  */
   async shapeDispatchLog(dispatch) {
     try {
-      return await this.ctx.waterfall(
-        scopeTarget(this, dispatch.agent),
-        "tools/ptc-dispatch-log",
-        dispatch,
-        () => Promise.resolve(dispatch.content)
-      );
+      return await this.ctx.waterfall(scopeTarget(this, dispatch.agent), "tools/ptc-dispatch-log", dispatch, () => Promise.resolve(dispatch.content));
     } catch (error) {
       this.ctx.logger.warn(`tools: ptc-dispatch-log listener failed for ${dispatch.name}: ${errorMessage2(error)}; logging the original settled content`);
       return dispatch.content;
     }
   }
   /**
-   * Whether the `ptc` mode collapse denies a model-direct call: only the
-   * reserved `run_code` transport may be named. Nested sub-dispatches (a
-   * `parent` token set) bypass the collapse. One home for the
-   * security-relevant predicate, shared by {@link resolveExecution} and
-   * {@link createExecution} so the two can never drift apart.
-   *
-   * Resolved through {@link modeFor}, NOT `defaultMode`: an agent given `ptc`
-   * by an agent preset under a native deployment is the composition
-   * `dsh-agent-tool-presentation` exists for, and reading the deployment default would
-   * leave exactly that agent uncollapsed — announcing one surface while
-   * executing another, which is the bypass this collapse closes.
-   * @param name - the tool name as registered.
-   * @param scope - the viewing scope whose effective presentation mode applies.
-   * @param nested - whether the call is a transport sub-dispatch, not a model-direct call.
-   */
+  * Whether the `ptc` mode collapse denies a model-direct call: only the
+  * reserved `run_code` transport may be named. Nested sub-dispatches (a
+  * `parent` token set) bypass the collapse. One home for the
+  * security-relevant predicate, shared by {@link resolveExecution} and
+  * {@link createExecution} so the two can never drift apart.
+  *
+  * Resolved through {@link modeFor}, NOT `defaultMode`: an agent given `ptc`
+  * by an agent preset under a native deployment is the composition
+  * `dsh-agent-tool-presentation` exists for, and reading the deployment default would
+  * leave exactly that agent uncollapsed — announcing one surface while
+  * executing another, which is the bypass this collapse closes.
+  * @param name - the tool name as registered.
+  * @param scope - the viewing scope whose effective presentation mode applies.
+  * @param nested - whether the call is a transport sub-dispatch, not a model-direct call.
+  */
   collapses(name2, scope, nested) {
-    return !nested && this.modeFor(scope) === "ptc" && name2 !== RUN_CODE_NAME;
+    return !nested && this.modeFor(scope) === "ptc" && name2 !== "run_code";
   }
   /**
-   * Execute through pre-policy, guards, around-dispatch, post-policy,
-   * definition-owned content finalization, and final notification. Tool and
-   * listener failures resolve as materialized error results; an invisible tool
-   * reports `UNKNOWN_TOOL`. The returned outcome is the same lossless, frozen
-   * snapshot final observers receive. Cancellation
-   * arriving after entry and before final result materialization skips a
-   * not-yet-started body with `ABORTED_BEFORE_DISPATCH` or replaces a
-   * successful started outcome with `ABORTED`; already-started work is still
-   * drained and may retain a tool-owned structured error.
-   * @param exec - the typed same-process call input. The registry assigns its
-   *   correlation token before policy begins.
-   * @returns the materialized final result.
-   */
+  * Execute through pre-policy, guards, around-dispatch, post-policy,
+  * definition-owned content finalization, and final notification. Tool and
+  * listener failures resolve as materialized error results; an invisible tool
+  * reports `UNKNOWN_TOOL`. The returned outcome is the same lossless, frozen
+  * snapshot final observers receive. Cancellation
+  * arriving after entry and before final result materialization skips a
+  * not-yet-started body with `ABORTED_BEFORE_DISPATCH` or replaces a
+  * successful started outcome with `ABORTED`; already-started work is still
+  * drained and may retain a tool-owned structured error.
+  * @param exec - the typed same-process call input. The registry assigns its
+  *   correlation token before policy begins.
+  * @returns the materialized final result.
+  */
   async execute(exec) {
     return this.prepareExecution(exec, (prepared) => this.completeScheduledExecution(prepared));
   }
@@ -7666,10 +7726,11 @@ var ToolRuntime = class extends Service {
     const finalizerFor = () => collapsed && !signal.aborted ? void 0 : capturedFinalizer;
     try {
       const detached = snapshotJsonValue(exec.arguments);
-      if (detached === void 0) {
-        throw new TypeError("tool execution arguments must be losslessly JSON-serializable");
-      }
-      const execution = { ...base2, arguments: deepFreeze(detached) };
+      if (detached === void 0) throw new TypeError("tool execution arguments must be losslessly JSON-serializable");
+      const execution = {
+        ...base2,
+        arguments: deepFreeze(detached)
+      };
       this.deferredContexts.set(execution, deferredContexts);
       this.contentFinalizers.set(execution, finalizerFor());
       if (!collapsed) this.contentProjectors.set(execution, capturedProjector);
@@ -7678,31 +7739,40 @@ var ToolRuntime = class extends Service {
         bodyInvoked: false
       });
       if (collapsed) {
-        if (signal.aborted) {
-          return { kind: "final-result", exec: execution, result: toolAbortedBeforeDispatchResult() };
-        }
+        if (signal.aborted) return {
+          kind: "final-result",
+          exec: execution,
+          result: toolAbortedBeforeDispatchResult()
+        };
         return {
           kind: "final-result",
           exec: execution,
-          result: toolErrorResult(new ToolNotFoundError(
-            name2,
-            `only \`${RUN_CODE_NAME}\` is callable directly \u2014 call \`${name2}\` from inside a \`${RUN_CODE_NAME}\` program instead`
-          ))
+          result: toolErrorResult(new ToolNotFoundError(name2, `only \`${RUN_CODE_NAME}\` is callable directly — call \`${name2}\` from inside a \`${RUN_CODE_NAME}\` program instead`))
         };
       }
-      return { kind: "ready", exec: execution };
+      return {
+        kind: "ready",
+        exec: execution
+      };
     } catch (error) {
-      const execution = { ...base2, arguments: void 0 };
+      const execution = {
+        ...base2,
+        arguments: void 0
+      };
       this.contentFinalizers.set(execution, finalizerFor());
-      return { kind: "final-result", exec: execution, result: toolErrorResult(error) };
+      return {
+        kind: "final-result",
+        exec: execution,
+        result: toolErrorResult(error)
+      };
     }
   }
   /**
-   * Run the ordered pre-execute and monotonic guard stages for the scheduler.
-   * @param input - the caller-supplied execution input.
-   * @returns the prepared execution plus the next scheduler stage.
-   * @internal
-   */
+  * Run the ordered pre-execute and monotonic guard stages for the scheduler.
+  * @param input - the caller-supplied execution input.
+  * @returns the prepared execution plus the next scheduler stage.
+  * @internal
+  */
   async prepareScheduledExecution(input) {
     return this.prepareExecution(input, (prepared) => prepared);
   }
@@ -7710,44 +7780,61 @@ var ToolRuntime = class extends Service {
     const created = this.createExecution(input);
     if (created.kind !== "ready") return next(created);
     const exec = created.exec;
-    if (this.callerCancelled(exec)) {
-      return next({ kind: "final-result", exec, result: toolAbortedBeforeDispatchResult() });
-    }
+    if (this.callerCancelled(exec)) return next({
+      kind: "final-result",
+      exec,
+      result: toolAbortedBeforeDispatchResult()
+    });
     try {
       const carrier = scopeTarget(this, exec.agent);
-      const gate = await this.ctx.waterfall(
-        carrier,
-        "tools/pre-execute",
-        exec,
-        () => Promise.resolve({ kind: "allow" })
-      );
-      const askResolution = gate.kind === "ask" ? await this.serviceAsk(exec, gate) : { decision: gate, approvalCancelled: false };
+      const gate = await this.ctx.waterfall(carrier, "tools/pre-execute", exec, () => Promise.resolve({ kind: "allow" }));
+      const askResolution = gate.kind === "ask" ? await this.serviceAsk(exec, gate) : {
+        decision: gate,
+        approvalCancelled: false
+      };
       const { decision } = askResolution;
-      if (this.callerCancelled(exec) && askResolution.approvalCancelled) {
-        return await next({ kind: "post-result", exec, result: toolAbortedBeforeDispatchResult() });
-      }
-      if (decision.kind === "cancel") {
-        return await next({ kind: "post-result", exec, result: toolAbortedBeforeDispatchResult() });
-      }
+      if (this.callerCancelled(exec) && askResolution.approvalCancelled) return await next({
+        kind: "post-result",
+        exec,
+        result: toolAbortedBeforeDispatchResult()
+      });
+      if (decision.kind === "cancel") return await next({
+        kind: "post-result",
+        exec,
+        result: toolAbortedBeforeDispatchResult()
+      });
       const denialReason = decision.kind === "allow" ? this.guardReason(exec) : decision.reason;
       const denialInfo = decision.kind === "deny" ? decision.info : void 0;
-      if (denialReason !== void 0) {
-        return await next({
-          kind: "post-result",
-          exec,
-          result: this.materializeFinalResult({
-            content: [{ type: "text", text: `Error: ${denialReason}` }],
-            isError: true,
-            error: { message: denialReason, ...denialInfo === void 0 ? {} : { info: denialInfo } }
-          })
-        });
-      }
-      if (this.callerCancelled(exec)) {
-        return await next({ kind: "post-result", exec, result: toolAbortedBeforeDispatchResult() });
-      }
-      return await next({ kind: "dispatch", exec });
+      if (denialReason !== void 0) return await next({
+        kind: "post-result",
+        exec,
+        result: this.materializeFinalResult({
+          content: [{
+            type: "text",
+            text: `Error: ${denialReason}`
+          }],
+          isError: true,
+          error: {
+            message: denialReason,
+            ...denialInfo === void 0 ? {} : { info: denialInfo }
+          }
+        })
+      });
+      if (this.callerCancelled(exec)) return await next({
+        kind: "post-result",
+        exec,
+        result: toolAbortedBeforeDispatchResult()
+      });
+      return await next({
+        kind: "dispatch",
+        exec
+      });
     } catch (error) {
-      return next({ kind: "final-result", exec, result: toolErrorResult(error) });
+      return next({
+        kind: "final-result",
+        exec,
+        result: toolErrorResult(error)
+      });
     }
   }
   /** Whether the original caller signal is currently aborted. */
@@ -7763,10 +7850,10 @@ var ToolRuntime = class extends Service {
     return state.bodyInvoked ? toolAbortedResult(prior) : toolAbortedBeforeDispatchResult(prior);
   }
   /**
-   * Dispatch the registered body with the original caller signal fused back
-   * into any around-wrapper replacement. Cancellation never abandons the body:
-   * a started promise reaches quiescence before its outcome becomes `ABORTED`.
-   */
+  * Dispatch the registered body with the original caller signal fused back
+  * into any around-wrapper replacement. Cancellation never abandons the body:
+  * a started promise reaches quiescence before its outcome becomes `ABORTED`.
+  */
   async dispatchToolBody(exec) {
     const state = this.cancellationStates.get(exec);
     if (state === void 0) throw new Error("tool registry scheduler invariant violated: missing cancellation state");
@@ -7793,71 +7880,66 @@ var ToolRuntime = class extends Service {
     }
   }
   /**
-   * Run around-dispatch and the tool body. Tool and unknown-tool failures still
-   * receive post-execute; pipeline failures are already final.
-   * @param exec - the prepared execution.
-   * @returns whether the result still needs post-execute.
-   * @internal
-   */
+  * Run around-dispatch and the tool body. Tool and unknown-tool failures still
+  * receive post-execute; pipeline failures are already final.
+  * @param exec - the prepared execution.
+  * @returns whether the result still needs post-execute.
+  * @internal
+  */
   async dispatchScheduledExecution(exec) {
     try {
       const mutableExec = exec;
       const carrier = scopeTarget(this, exec.agent);
-      const result = await this.ctx.waterfall(
-        carrier,
-        "tools/execute",
-        mutableExec,
-        () => this.dispatchToolBody(mutableExec)
-      );
+      const result = await this.ctx.waterfall(carrier, "tools/execute", mutableExec, () => this.dispatchToolBody(mutableExec));
       const normalized = this.normalizeDispatchResult(exec, result);
       const deferredContexts = this.deferredContexts.get(exec);
       if (deferredContexts === void 0) throw new Error("tool registry scheduler invariant violated: unprepared execution");
       const resultWithDeferredContexts = deferredContexts.length === 0 ? normalized : this.markCanonical(exec, {
         ...normalized,
-        additionalContexts: [
-          ...deferredContexts,
-          ...normalized.additionalContexts ?? []
-        ]
+        additionalContexts: [...deferredContexts, ...normalized.additionalContexts ?? []]
       });
       return {
         kind: "post-result",
         result: this.callerCancelled(exec) && !resultWithDeferredContexts.isError ? this.cancellationResult(exec, resultWithDeferredContexts) : resultWithDeferredContexts
       };
     } catch (error) {
-      return { kind: "final-result", result: toolErrorResult(error) };
+      return {
+        kind: "final-result",
+        result: toolErrorResult(error)
+      };
     }
   }
   /**
-   * Run ordered post-execute, then apply definition-owned content finalization,
-   * materialize, and notify the final outcome.
-   * @param exec - the prepared execution.
-   * @param result - dispatch/pre result that still needs post-execute.
-   * @returns the materialized final result.
-   * @internal
-   */
+  * Run ordered post-execute, then apply definition-owned content finalization,
+  * materialize, and notify the final outcome.
+  * @param exec - the prepared execution.
+  * @param result - dispatch/pre result that still needs post-execute.
+  * @returns the materialized final result.
+  * @internal
+  */
   async finalizeScheduledExecution(exec, result) {
     try {
       const project = this.contentProjectors.get(exec);
       this.contentProjectors.delete(exec);
       const content = project?.(exec, result);
-      const projected = content === void 0 ? result : this.markCanonical(exec, this.materializeFinalResult({ ...result, content }));
+      const projected = content === void 0 ? result : this.markCanonical(exec, this.materializeFinalResult({
+        ...result,
+        content
+      }));
       const postResult = await this.postExecute(exec, projected);
-      return this.finishScheduledExecution(
-        exec,
-        this.callerCancelled(exec) && !postResult.isError ? this.cancellationResult(exec, postResult) : postResult
-      );
+      return this.finishScheduledExecution(exec, this.callerCancelled(exec) && !postResult.isError ? this.cancellationResult(exec, postResult) : postResult);
     } catch (error) {
       return this.finishScheduledExecution(exec, toolErrorResult(error));
     }
   }
   /**
-   * Materialize the candidate, apply definition-owned content finalization,
-   * then materialize and notify the authoritative result.
-   * @param exec - the prepared execution.
-   * @param result - final result.
-   * @returns the materialized final result.
-   * @internal
-   */
+  * Materialize the candidate, apply definition-owned content finalization,
+  * then materialize and notify the authoritative result.
+  * @param exec - the prepared execution.
+  * @param result - final result.
+  * @returns the materialized final result.
+  * @internal
+  */
   finishScheduledExecution(exec, result) {
     let materializedResult;
     try {
@@ -7879,7 +7961,10 @@ var ToolRuntime = class extends Service {
     const finalizeContent = this.contentFinalizers.get(exec);
     if (finalizeContent === void 0) return result;
     const content = finalizeContent(exec, result);
-    return content === void 0 ? result : { ...result, content };
+    return content === void 0 ? result : {
+      ...result,
+      content
+    };
   }
   /** Notify observers without exposing a mutation or error channel into the outcome. */
   notifyResult(exec, result) {
@@ -7894,40 +7979,40 @@ var ToolRuntime = class extends Service {
       exec,
       result
     ]);
-    for (const callback of callbacks) {
-      try {
-        const returned = callback(exec, result);
-        void Promise.resolve(returned).catch(reportFailure);
-      } catch (error) {
-        reportFailure(error);
-      }
+    for (const callback of callbacks) try {
+      const returned = callback(exec, result);
+      Promise.resolve(returned).catch(reportFailure);
+    } catch (error) {
+      reportFailure(error);
     }
   }
   /**
-   * Resolve an `ask` decision to allow/deny through the approval seam. The
-   * seam is consumed opportunistically with `ctx.get('approval')` — a
-   * deployment that composes no ApprovalService keeps the historical degrade
-   * to deny, and an unmount mid-session degrades the same way on the next ask.
-   * An agent-less execution also degrades: without an agent there is no
-   * session to audit to and no UI to route to. Otherwise the outcome maps
-   * one-to-one — `allowed-once` proceeds; the three non-grants deny with
-   * distinct reasons so the model can tell a human "no" from an absent
-   * approval channel.
-   */
+  * Resolve an `ask` decision to allow/deny through the approval seam. The
+  * seam is consumed opportunistically with `ctx.get('approval')` — a
+  * deployment that composes no ApprovalService keeps the historical degrade
+  * to deny, and an unmount mid-session degrades the same way on the next ask.
+  * An agent-less execution also degrades: without an agent there is no
+  * session to audit to and no UI to route to. Otherwise the outcome maps
+  * one-to-one — `allowed-once` proceeds; the three non-grants deny with
+  * distinct reasons so the model can tell a human "no" from an absent
+  * approval channel.
+  */
   async serviceAsk(exec, ask) {
     const approval = this.ctx.get("approval");
-    if (approval === void 0) {
-      return {
-        decision: { kind: "deny", reason: ask.reason ?? `tool "${exec.name}" requires approval (not yet supported)` },
-        approvalCancelled: false
-      };
-    }
-    if (exec.agent === void 0) {
-      return {
-        decision: { kind: "deny", reason: `tool "${exec.name}" requires approval, but the call has no agent to route it through` },
-        approvalCancelled: false
-      };
-    }
+    if (approval === void 0) return {
+      decision: {
+        kind: "deny",
+        reason: ask.reason ?? `tool "${exec.name}" requires approval (not yet supported)`
+      },
+      approvalCancelled: false
+    };
+    if (exec.agent === void 0) return {
+      decision: {
+        kind: "deny",
+        reason: `tool "${exec.name}" requires approval, but the call has no agent to route it through`
+      },
+      approvalCancelled: false
+    };
     const outcome = await approval.request({
       agent: exec.agent,
       toolName: exec.name,
@@ -7938,20 +8023,32 @@ var ToolRuntime = class extends Service {
     });
     switch (outcome) {
       case "allowed-once":
-        return { decision: { kind: "allow" }, approvalCancelled: false };
+        return {
+          decision: { kind: "allow" },
+          approvalCancelled: false
+        };
       case "rejected":
         return {
-          decision: { kind: "deny", reason: `the user rejected tool "${exec.name}"` },
+          decision: {
+            kind: "deny",
+            reason: `the user rejected tool "${exec.name}"`
+          },
           approvalCancelled: false
         };
       case "cancelled":
         return {
-          decision: { kind: "deny", reason: `approval for tool "${exec.name}" was cancelled` },
+          decision: {
+            kind: "deny",
+            reason: `approval for tool "${exec.name}" was cancelled`
+          },
           approvalCancelled: true
         };
       case "unavailable":
         return {
-          decision: { kind: "deny", reason: `tool "${exec.name}" requires approval, but no approval channel is available` },
+          decision: {
+            kind: "deny",
+            reason: `tool "${exec.name}" requires approval, but no approval channel is available`
+          },
           approvalCancelled: false
         };
       default:
@@ -7959,24 +8056,18 @@ var ToolRuntime = class extends Service {
     }
   }
   /**
-   * Run the `tools/post-execute` waterfall over a dispatched `result` and apply
-   * its {@link PostToolDecision}: `accept` keeps the call successful (replacing
-   * `content` when given), `block` turns it into an `isError` whose content is
-   * the corrective `feedback`. Either decision may attach `additionalContexts`,
-   * which are ferried on the returned result for the loop's active-batch FIFO.
-   * Context deferred by the tool body survives an accepted result but is
-   * discarded when the outer call is blocked; a block exposes only context the
-   * blocking decision explicitly supplied.
-   * Runs inside `execute`'s outer try/catch (a throwing listener → isError).
-   */
+  * Run the `tools/post-execute` waterfall over a dispatched `result` and apply
+  * its {@link PostToolDecision}: `accept` keeps the call successful (replacing
+  * `content` when given), `block` turns it into an `isError` whose content is
+  * the corrective `feedback`. Either decision may attach `additionalContexts`,
+  * which are ferried on the returned result for the loop's active-batch FIFO.
+  * Context deferred by the tool body survives an accepted result but is
+  * discarded when the outer call is blocked; a block exposes only context the
+  * blocking decision explicitly supplied.
+  * Runs inside `execute`'s outer try/catch (a throwing listener → isError).
+  */
   async postExecute(exec, result) {
-    const decision = await this.ctx.waterfall(
-      scopeTarget(this, exec.agent),
-      "tools/post-execute",
-      exec,
-      result,
-      () => Promise.resolve({ kind: "accept" })
-    );
+    const decision = await this.ctx.waterfall(scopeTarget(this, exec.agent), "tools/post-execute", exec, result, () => Promise.resolve({ kind: "accept" }));
     const decisionContexts = decision.additionalContexts ?? [];
     if (decision.kind === "block") {
       const message = failureMessageFromContent(decision.feedback);
@@ -7987,17 +8078,10 @@ var ToolRuntime = class extends Service {
         ...decisionContexts.length > 0 ? { additionalContexts: decisionContexts } : {}
       });
     }
-    if (Object.hasOwn(decision, "content") && Object.hasOwn(decision, "value")) {
-      throw new TypeError("tools/post-execute accept decision cannot replace both value and content");
-    }
-    const additionalContexts = [
-      ...result.additionalContexts ?? [],
-      ...decisionContexts
-    ];
+    if (Object.hasOwn(decision, "content") && Object.hasOwn(decision, "value")) throw new TypeError("tools/post-execute accept decision cannot replace both value and content");
+    const additionalContexts = [...result.additionalContexts ?? [], ...decisionContexts];
     if (Object.hasOwn(decision, "value")) {
-      if (result.isError) {
-        throw new TypeError("tools/post-execute cannot replace the value of a failed result");
-      }
+      if (result.isError) throw new TypeError("tools/post-execute cannot replace the value of a failed result");
       const tool = this.resolveExecution(exec.name, exec.agent, exec.parent !== void 0);
       if (tool === void 0) throw new ToolNotFoundError(exec.name);
       const replaced = this.createSuccessResult(exec, tool, decision.value);
@@ -8054,15 +8138,13 @@ var ToolRuntime = class extends Service {
   /** Normalize an around-dispatch wrapper's authored result through the owning output contract. */
   normalizeDispatchResult(exec, result) {
     if (this.canonicalResults.get(result) === exec.token) return result;
-    if (result.isError) {
-      return this.markCanonical(exec, {
-        isError: true,
-        error: result.error,
-        content: result.content,
-        ...result.meta !== void 0 ? { meta: result.meta } : {},
-        ...result.additionalContexts !== void 0 ? { additionalContexts: result.additionalContexts } : {}
-      });
-    }
+    if (result.isError) return this.markCanonical(exec, {
+      isError: true,
+      error: result.error,
+      content: result.content,
+      ...result.meta !== void 0 ? { meta: result.meta } : {},
+      ...result.additionalContexts !== void 0 ? { additionalContexts: result.additionalContexts } : {}
+    });
     const tool = this.resolveExecution(exec.name, exec.agent, exec.parent !== void 0);
     if (tool === void 0) throw new ToolNotFoundError(exec.name);
     const normalized = this.createSuccessResult(exec, tool, result.value);
@@ -8078,15 +8160,19 @@ var ToolRuntime = class extends Service {
       ...result.meta !== void 0 ? { meta: result.meta } : {},
       ...result.additionalContexts !== void 0 ? { additionalContexts: result.additionalContexts } : {}
     };
-    if (result.isError) {
-      return materializePresentation({ isError: true, error: result.error, ...presentation });
-    }
-    const detached = materializePresentation({
-      isError: false,
-      ...presentation,
-      ...result.concludesTurn === true ? { concludesTurn: true } : {}
+    if (result.isError) return materializePresentation({
+      isError: true,
+      error: result.error,
+      ...presentation
     });
-    return deepFreeze({ ...detached, value: result.value });
+    return deepFreeze({
+      ...materializePresentation({
+        isError: false,
+        ...presentation,
+        ...result.concludesTurn === true ? { concludesTurn: true } : {}
+      }),
+      value: result.value
+    });
   }
 };
 function createExecutionToken() {
@@ -8096,17 +8182,26 @@ function toolErrorResult(error) {
   const info = errorInfo(error);
   const message = errorMessage2(error);
   return {
-    content: [{ type: "text", text: `Error: ${message}` }],
+    content: [{
+      type: "text",
+      text: `Error: ${message}`
+    }],
     isError: true,
-    error: { message, ...info ? { info } : {} }
+    error: {
+      message,
+      ...info ? { info } : {}
+    }
   };
 }
 function isAborted(signal) {
   return signal.aborted;
 }
 function fuseToolSignals(caller, wrapper) {
-  if (caller === wrapper) return { signal: caller, dispose() {
-  } };
+  if (caller === wrapper) return {
+    signal: caller,
+    dispose() {
+    }
+  };
   const controller = new AbortController();
   let listening = false;
   const dispose = () => {
@@ -8133,16 +8228,25 @@ function fuseToolSignals(caller, wrapper) {
     caller.addEventListener("abort", abortFromCaller, { once: true });
     wrapper.addEventListener("abort", abortFromWrapper, { once: true });
   }
-  return { signal: controller.signal, dispose };
+  return {
+    signal: controller.signal,
+    dispose
+  };
 }
 function toolAbortedResult(prior) {
   const additionalContexts = prior?.additionalContexts ?? [];
   return {
-    content: [{ type: "text", text: "Error: tool call aborted" }],
+    content: [{
+      type: "text",
+      text: "Error: tool call aborted"
+    }],
     isError: true,
     error: {
       message: "tool call aborted",
-      info: { name: "AbortError", code: TOOL_ABORTED }
+      info: {
+        name: "AbortError",
+        code: TOOL_ABORTED
+      }
     },
     ...additionalContexts.length > 0 ? { additionalContexts } : {}
   };
@@ -8150,57 +8254,126 @@ function toolAbortedResult(prior) {
 function toolAbortedBeforeDispatchResult(prior) {
   const additionalContexts = prior?.additionalContexts ?? [];
   return {
-    content: [{ type: "text", text: "Error: tool call aborted before dispatch" }],
+    content: [{
+      type: "text",
+      text: "Error: tool call aborted before dispatch"
+    }],
     isError: true,
     error: {
       message: "tool call aborted before dispatch",
-      info: { name: "AbortError", code: TOOL_ABORTED_BEFORE_DISPATCH }
+      info: {
+        name: "AbortError",
+        code: TOOL_ABORTED_BEFORE_DISPATCH
+      }
     },
     ...additionalContexts.length > 0 ? { additionalContexts } : {}
   };
 }
 
-// harness-plugin/abe-codegen/src/index.ts
+// ../../abe-intelligent-platform/harness-plugin/abe-codegen/src/index.ts
 var name = "abe-codegen";
 var inject = ["tools"];
 var base = process.env.ABE_CODEGEN_BASE_URL ?? "http://127.0.0.1:8081";
 var workbench = process.env.ABE_WORKBENCH_URL ?? "http://localhost:5173";
+var safeguards = [
+  "只创建任务并返回工作台链接；实际执行使用工作台当前登录账号，模型不能声明用户身份或授权属性。",
+  "禁止请求或传入账号密码、Session、主密钥、用户私钥。只使用非敏感演示文本。",
+  "必须保留返回的工作台链接，提示用户进入后确认执行；不能声称已加密、发布或解密成功。",
+  "已返回 task 链接时直接提供该链接；如继续调用 abe_workbench，必须传入同一个 taskId，不要重复调度创建任务。"
+].join("\n");
+var policyGuide = "明确 AND/OR 分组；将中文属性映射为有意义的 ASCII 标识符并解释映射。只支持正向属性、AND、OR 和括号，不支持 NOT、数值比较或任意门限；有歧义先澄清，不猜测用户授权。";
+var output = {
+  schema: { type: "string" },
+  render: (_args, value) => [{ type: "text", text: value }]
+};
+async function createTask(input) {
+  const url = new URL(workbench);
+  if (!["http:", "https:"].includes(url.protocol)) throw new Error("工作台地址必须使用 HTTP 或 HTTPS");
+  let response;
+  try {
+    response = await fetch(`${base}/internal/ca/tasks`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+      signal: AbortSignal.timeout(15e3)
+    });
+  } catch {
+    throw new Error("暂时无法创建任务，请稍后重试或检查 B 服务连接；尚未执行加解密");
+  }
+  const body = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(body?.message || `任务服务返回 HTTP ${response.status}，尚未执行加解密`);
+  if (!body?.id || !/^[0-9a-f-]{36}$/i.test(body.id) || body.type !== input.type) {
+    throw new Error("任务服务响应不完整或版本不兼容，请更新并重启 B 服务后重试");
+  }
+  url.searchParams.set("page", "home");
+  url.searchParams.delete("runId");
+  url.searchParams.delete("entry");
+  url.searchParams.set("task", body.id);
+  const labels = { ENCRYPT: "加密并发布", DECRYPT: "独立解密", VERIFY: "完整加解密验证" };
+  return [
+    `任务类型：${labels[input.type]}；任务编号：${body.id}`,
+    body.name ? `公开名称：${body.name}` : "",
+    body.ciphertextId ? `密文 ID：${body.ciphertextId}` : "",
+    `访问策略：${body.policy}`,
+    `[前往工作台登录并确认执行](${url.toString()})`,
+    `任务到期时间：${body.expiresAt}`,
+    input.type === "ENCRYPT" ? "确认发布后，名称、发布者和策略对所有登录用户可见；发布者无需具备解密属性。" : "",
+    "任务已创建，尚未执行。实际结果以工作台返回为准；属性不足时可先申请授权，再重试未过期的解密任务。"
+  ].filter(Boolean).join("\n\n");
+}
 function apply(ctx) {
+  ctx.tools.register(defineTool({
+    name: "abe_encrypt",
+    description: [
+      "根据用户需求创建独立加密并发布到公共共享密文区的任务，不执行解密。需要公开名称、访问策略和用户明确提供的演示文本。",
+      "仅说加密、未明确发布时先说明名称、发布者和策略会公开，工作台执行前再次确认。缺少名称或文本先询问，禁止自行补 demo 或编造内容。",
+      policyGuide,
+      safeguards
+    ].join("\n"),
+    parameters: {
+      requirement: { type: "string", description: "操作摘要及属性映射，不复述演示明文" },
+      name: { type: "string", required: true, description: "1 至 100 字符的公开名称，不包含敏感内容" },
+      policy: { type: "string", required: true, description: "明确的访问策略，例如 teacher OR researcher" },
+      plaintext: { type: "string", required: true, description: "用户明确指定的非敏感演示文本，1 至 4096 UTF-8 字节" }
+    },
+    output,
+    async execute(args) {
+      return createTask({ type: "ENCRYPT", requirement: args.requirement, name: args.name, policy: args.policy, plaintext: args.plaintext });
+    }
+  }));
+  ctx.tools.register(defineTool({
+    name: "abe_decrypt",
+    description: [
+      "为共享密文 ID 创建独立解密任务。用户从工作台共享区复制完整 ID 后，在 DSH 提出解密需求时使用。",
+      "只需要密文 ID，不要求用户再次提供明文、名称、策略或属性；不要调用策略抽取或重新加密，不猜测/补造不存在的 ID。",
+      safeguards
+    ].join("\n"),
+    parameters: {
+      requirement: { type: "string", description: "简短的解密操作说明，不包含凭据" },
+      ciphertextId: { type: "string", required: true, description: "共享区复制的完整 CT-UUID 密文 ID，不是任务编号或 runId" }
+    },
+    output,
+    async execute(args) {
+      return createTask({ type: "DECRYPT", requirement: args.requirement, ciphertextId: args.ciphertextId });
+    }
+  }));
   ctx.tools.register(defineTool({
     name: "abe_codegen_verify",
     description: [
-      "\u4E3A CA \u53EF\u4FE1 ABE \u6F14\u793A\u521B\u5EFA\u5F85\u786E\u8BA4\u4EFB\u52A1\uFF0C\u8FD4\u56DE\u5DE5\u4F5C\u53F0\u94FE\u63A5\u3002\u6B64\u5DE5\u5177\u4E0D\u4F1A\u76F4\u63A5\u7B7E\u53D1\u79C1\u94A5\u6216\u6267\u884C\u52A0\u89E3\u5BC6\u3002",
-      "\u5148\u6F84\u6E05\u8BBF\u95EE\u7B56\u7565\u7684 AND/OR \u5206\u7EC4\uFF0C\u5C06\u4E2D\u6587\u5C5E\u6027\u8F6C\u4E3A\u6709\u610F\u4E49\u7684 ASCII \u6807\u8BC6\u7B26\uFF0C\u5E76\u5411\u7528\u6237\u89E3\u91CA\u6620\u5C04\u3002",
-      "\u53EA\u652F\u6301\u6B63\u5411\u5C5E\u6027\u3001AND\u3001OR \u548C\u62EC\u53F7\uFF0C\u4E0D\u652F\u6301 NOT\u3001\u6570\u503C\u6BD4\u8F83\u6216\u4EFB\u610F\u95E8\u9650\uFF1B\u5B58\u5728\u6B67\u4E49\u5148\u8BE2\u95EE\u3002",
-      "\u4E0D\u8BE2\u95EE\u6216\u63A8\u6D4B\u6D4B\u8BD5\u7528\u6237\u5C5E\u6027\uFF0C\u7528\u6237\u8BF4\u81EA\u5DF1\u662F\u533B\u751F\u4E5F\u4E0D\u80FD\u6784\u6210\u6388\u6743\u3002\u771F\u5B9E\u5C5E\u6027\u7531\u767B\u5F55\u540E\u7684 CA \u67E5\u8BE2\u3002",
-      "\u7B56\u7565\u660E\u786E\u540E\u76F4\u63A5\u521B\u5EFA\u4EFB\u52A1\u3002\u660E\u6587\u672A\u6307\u5B9A\u65F6\u4F7F\u7528 demo\uFF0C\u53EA\u5141\u8BB8\u975E\u654F\u611F\u6F14\u793A\u660E\u6587\u3002",
-      "\u7981\u6B62\u8BF7\u6C42\u6216\u4F20\u5165\u8D26\u53F7\u5BC6\u7801\u3001Session\u3001\u4E3B\u5BC6\u94A5\u3001\u7528\u6237\u79C1\u94A5\u3002",
-      "\u56DE\u7B54\u5FC5\u987B\u4FDD\u7559\u5DE5\u5177\u8FD4\u56DE\u7684\u5DE5\u4F5C\u53F0\u94FE\u63A5\uFF0C\u63D0\u793A\u7528\u6237\u767B\u5F55\u5E76\u786E\u8BA4\u6267\u884C\uFF1B\u4E0D\u80FD\u58F0\u79F0\u5DF2\u751F\u6210\u8FD0\u884C\u7ED3\u679C\u6216\u89E3\u5BC6\u6210\u529F\u3002"
+      "创建真实授权下的完整加解密代码验证任务，不发布共享密文。用户明确要求完整演示或代码运行验证时使用。",
+      "独立加密发布应调用 abe_encrypt，解密已有 CT- 密文应调用 abe_decrypt，不要用本工具替代。",
+      "明文未指定时可沿用 demo；不接受模拟用户属性，真实属性来自当前工作台账号。",
+      policyGuide,
+      safeguards
     ].join("\n"),
     parameters: {
-      requirement: { type: "string", required: true, description: "\u539F\u59CB\u9700\u6C42\u4E0E\u5C5E\u6027\u547D\u540D\u6620\u5C04\u8BF4\u660E\uFF0C\u4E0D\u5305\u542B\u53E3\u4EE4\u6216\u654F\u611F\u4FE1\u606F" },
-      policy: { type: "string", required: true, description: "\u8BBF\u95EE\u7B56\u7565\uFF0C\u5982 dept_emergency AND role_doctor\uFF1B\u5C5E\u6027\u540D\u6700\u957F 64 \u4F4D ASCII" },
-      plaintext: { type: "string", required: true, description: "\u975E\u654F\u611F\u6F14\u793A\u6587\u672C\uFF0C\u672A\u6307\u5B9A\u65F6\u7528 demo\uFF1B\u4E0D\u8D85\u8FC7 4096 UTF-8 \u5B57\u8282" }
+      requirement: { type: "string", required: true, description: "操作摘要及属性映射，不复述演示明文" },
+      policy: { type: "string", required: true, description: "访问策略，如 dept_emergency AND role_doctor" },
+      plaintext: { type: "string", required: true, description: "非敏感演示文本，未指定时使用 demo，不超过 4096 UTF-8 字节" }
     },
-    output: { schema: { type: "string" }, render: (_args, value) => [{ type: "text", text: value }] },
+    output,
     async execute(args) {
-      const response = await fetch(`${base}/internal/ca/tasks`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ requirement: args.requirement, policy: args.policy, plaintext: args.plaintext }),
-        signal: AbortSignal.timeout(15e3)
-      });
-      if (!response.ok) throw new Error(`CA \u4EFB\u52A1\u670D\u52A1\u8FD4\u56DE HTTP ${response.status}\uFF0C\u5C1A\u672A\u6267\u884C\u52A0\u89E3\u5BC6`);
-      const task = await response.json();
-      const url = new URL(workbench);
-      if (!["http:", "https:"].includes(url.protocol)) throw new Error("\u5DE5\u4F5C\u53F0\u5730\u5740\u5FC5\u987B\u4F7F\u7528 HTTP \u6216 HTTPS");
-      url.searchParams.set("task", task.id);
-      return [
-        `\u8BBF\u95EE\u7B56\u7565\uFF1A${task.policy}`,
-        `[\u524D\u5F80\u5DE5\u4F5C\u53F0\u767B\u5F55\u5E76\u786E\u8BA4\u6267\u884C](${url.toString()})`,
-        `\u4EFB\u52A1\u5230\u671F\u65F6\u95F4\uFF1A${task.expiresAt}`,
-        "\u5C1A\u672A\u6267\u884C\u52A0\u89E3\u5BC6\u3002\u5B9E\u9645\u7528\u6237\u5C5E\u6027\u6765\u81EA CA \u6388\u6743\u8BB0\u5F55\uFF0C\u767B\u5F55\u540E\u7531\u540E\u7AEF\u7B7E\u53D1\u5E76\u4F7F\u7528\u79C1\u94A5\uFF0C\u63D2\u4EF6\u4E0D\u83B7\u53D6\u5BC6\u94A5\u3002"
-      ].join("\n\n");
+      return createTask({ type: "VERIFY", requirement: args.requirement, policy: args.policy, plaintext: args.plaintext });
     }
   }));
 }

@@ -6,6 +6,8 @@ import { useChatState, setChatState, resetChat, loadChatForEntry, captureChatSco
 import { recordWorkbenchEvidence } from '../store/evidenceStore.js'
 import { classifyError, effectiveFeatureState, featureState, normalizeExecution, redactSensitive } from '../lib/status.js'
 import { flattenPolicyAttributes, parsePolicyTree } from '../lib/policyTree.js'
+import SharedCiphertexts from '../components/SharedCiphertexts.jsx'
+import { taskType, taskLabel, privateOperation, operationSummary, executionSummary } from '../lib/taskSummary.js'
 
 const EXAMPLES = [
   '什么是 ABE？它和传统对称加密、公钥加密有什么区别？',
@@ -41,7 +43,7 @@ const PLUGIN_GUIDES = [
   {
     key: 'B',
     title: 'ABE 代码生成与验证插件',
-    text: '根据用户需求解析访问策略，生成 ABE 密钥生成、加密与解密的 Java 示例代码，并结合当前账号的授权属性运行验证，展示执行结果与错误信息。',
+    text: '通过 DSH 对话发起文本加密发布、已有密文解密或完整代码验证，生成 Java 示例代码，并使用当前账号的真实授权属性执行。',
     tone: 'b'
   }
 ]
@@ -81,7 +83,10 @@ export default function HomePage({ status, onNavigate }) {
   const hasEntry = !!(runId || linkedTaskId || directEntry)
   const [entryReady, setEntryReady] = useState(false)
   const [loadAttempt, setLoadAttempt] = useState(0)
-  const autoStarted = useRef(false)
+  const [revealed, setRevealed] = useState(null)
+  const [sharedRefresh, setSharedRefresh] = useState(0)
+  const alive = useRef(true)
+  useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
   const executionInFlight = useRef(false)
   const canOperate = hasEntry && entryReady && !runLoading && !runError
   const latest = canOperate ? (chat.latest || runSnapshot?.result || null) : null
@@ -168,8 +173,9 @@ export default function HomePage({ status, onNavigate }) {
   useEffect(() => {
     let cancelled = false
     setEntryReady(false)
+    setRevealed(null)
     setRunSnapshot(null)
-    const cached = loadChatForEntry(runId ? `run:${runId}` : linkedTaskId ? `task:${linkedTaskId}` : directEntry ? 'workbench:direct' : '')
+    loadChatForEntry(runId ? `run:${runId}` : linkedTaskId ? `task:${linkedTaskId}` : directEntry ? 'workbench:direct' : '')
     // 纯入口链接（entry=workbench）：直接进入可提问的空白工作台，不请求不存在的 runId。
     if (directEntry && !runId && !linkedTaskId) {
       setRunError('')
@@ -180,21 +186,20 @@ export default function HomePage({ status, onNavigate }) {
     if (!hasEntry) return
     setRunLoading(true)
     setRunError('')
-    const request = runId ? abeApi.getRun(runId).then(response => {
+    const request = runId ? abeApi.getRun(runId).then(async response => {
       if (response.code !== 200 || response.data?.runId !== runId) throw new Error(response.msg || '运行编号不匹配')
       if (linkedTaskId && response.data.result?.codegen?.task?.id !== linkedTaskId) throw new Error('链接中的任务编号与运行记录不一致')
+      const originalTask = response.data.result?.codegen?.task
+      if (originalTask?.id) {
+        const verified = await caApi.task(originalTask.id)
+        response.data.result = { ...response.data.result, execution: null, codegen: { ...response.data.result.codegen, task: verified } }
+      }
       return response
     }) : caApi.task(linkedTaskId).then(task => {
       if (task.id !== linkedTaskId) throw new Error('B 返回的任务编号不匹配')
-      const previous = cached.latest?.codegen?.task?.id === task.id ? cached.latest : null
       return { data: { prompt: task.requirement, result: {
         requirement: task.requirement, plan: { policy: task.policy },
-        codegen: { task: { id: task.id, policy: task.policy, expiresAt: task.expiresAt } },
-        ...(previous?.autoExecutionAttempted ? {
-          autoExecutionAttempted: true, execution: previous.execution || null, success: previous.success,
-          execError: previous.execution ? '' : previous.execError || '上次执行结果尚未确认，可重试原任务获取结果。'
-        } : {}),
-        message: previous?.execution ? '已核对原任务，以下为本页保存的历史执行结果。' : '已核对原 B 任务；未重新创建任务。'
+        codegen: { task }, message: '已核对 DSH 创建的原任务，请确认后执行。'
       } } }
     })
     request
@@ -203,17 +208,18 @@ export default function HomePage({ status, onNavigate }) {
         const snapshot = response.data ?? response
         setRunSnapshot(snapshot)
         const result = snapshot.result || {}
-        const snapshotPrompt = snapshot.prompt || result.requirement || ''
+        const snapshotPrompt = operationSummary(snapshot.prompt || result.requirement || '')
         const snapshotAnswer = result.qa?.answer
           || result.plan?.explanation
           || result.answer
           || ''
         setChatState({
           messages: [
-            { id: 'entry-info', role: 'assistant', content: runId ? `已载入 Harness 工作台会话 **${runId}**。` : `已从 B 核对原任务 **${linkedTaskId}**，核对后自动执行，无需确认。` },
+            { id: 'entry-info', role: 'assistant', content: runId ? `已载入 Harness 工作台会话 **${runId}**。` : `已从 B 核对原任务 **${linkedTaskId}**，请在右侧确认任务类型后执行。` },
             { id: `run-user-${snapshot.runId}`, role: 'user', content: snapshotPrompt || '（未记录原始需求）' },
             { id: `run-assistant-${snapshot.runId}`, role: 'assistant', content: snapshotAnswer || '本次运行没有文本问答结果，请在右侧查看访问策略、代码与验证结果。' }
           ],
+          privateSession: !!result.codegen?.task || privateOperation(snapshotPrompt),
           latest: result,
           pendingRequirement: result.stage === 'clarify' ? snapshotPrompt : ''
         })
@@ -229,28 +235,23 @@ export default function HomePage({ status, onNavigate }) {
     return () => { cancelled = true }
   }, [runId, linkedTaskId, directEntry, loadAttempt])
 
-  useEffect(() => {
-    if (runId || !linkedTaskId || !canOperate || sending || !codegenEnabled
-      || latest?.codegen?.task?.id !== linkedTaskId || latest.execution || latest.execError
-      || latest.autoExecutionAttempted || autoStarted.current) return
-    autoStarted.current = true
-    void executeTask(linkedTaskId)
-  }, [runId, linkedTaskId, canOperate, sending, codegenEnabled, latest])
-
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: 'smooth' }) }, [messages.length, busy, runLoading])
 
   async function send() {
     const text = prompt.trim()
     if (!canOperate || !text || sending || inputDisabled) return
+    setRevealed(null)
+    const scopeIsCurrent = captureChatScope()
     const requirement = chat.pendingRequirement ? `${chat.pendingRequirement}\n补充说明：${text}` : text
     const userId = `u-${Date.now()}`
     const assistantId = `a-${Date.now()}`
     setPrompt('')
     setChatState((previous) => ({
       ...previous,
+      privateSession: previous.privateSession || privateOperation(requirement),
       messages: [
         ...(previous.messages?.length ? previous.messages : [WELCOME]),
-        { id: userId, role: 'user', content: text },
+        { id: userId, role: 'user', content: operationSummary(text) },
         { id: assistantId, role: 'assistant', loading: true, content: '' }
       ]
     }))
@@ -258,7 +259,8 @@ export default function HomePage({ status, onNavigate }) {
     const flowStart = Date.now()
 
     try {
-      const response = await abeApi.dispatch({ prompt: requirement, plugin: 'auto' })
+      const response = await abeApi.dispatch({ prompt: requirement, plugin: 'auto', privateOperation: !!chat.privateSession || privateOperation(requirement) })
+      if (!alive.current || !scopeIsCurrent()) return
       const data = response.data ?? response
       if (data.runId) {
         const nextUrl = new URL(window.location.href)
@@ -285,24 +287,10 @@ export default function HomePage({ status, onNavigate }) {
       let execError = ''
       let execClassification = null
       let execMs = 0
-      if (created?.id && data.stage !== 'clarify') {
-        setBusy('正在执行加解密并等待沙箱验证…')
-        const execStart = Date.now()
-        try {
-          const rawExecution = await caApi.execute(created.id)
-          execution = normalizeExecution(rawExecution)
-        } catch (failure) {
-          execError = failure.message
-          execClassification = failure.classification || classifyError({ message: failure.message, ...failure })
-        }
-        execMs = Date.now() - execStart
-        refreshAttributes()
-      }
-
       // 把本次真实问答 / 代码生成执行结果记入集成测试证据，供「集成测试分析」页同步。
       recordWorkbenchEvidence({
-        requirement,
-        data,
+        requirement: operationSummary(requirement),
+        data: created ? { stage: data.stage, codegen: data.codegen } : data,
         execution,
         execError,
         dispatchMs: Number(data.durationMs) || (dispatchDoneAt - flowStart),
@@ -311,22 +299,14 @@ export default function HomePage({ status, onNavigate }) {
       })
 
       const enriched = redactSensitive({
-        ...data,
-        requirement,
+        ...(created ? { stage: data.stage, success: data.success, runId: data.runId, codegen: data.codegen, plan: { policy: created.policy } } : data),
+        requirement: operationSummary(requirement),
         execution,
         execError,
         execClassification,
         finishedAt: new Date().toLocaleString()
       })
-      if (data.runId && (execution || execError)) {
-        abeApi.appendRunEvent(data.runId, {
-          stage: 'execution',
-          status: execution ? 'success' : 'error',
-          detail: execution ? '加解密与沙箱验证已完成' : execError,
-          payload: { execution: execution || null, execError: execError || null }
-        }).catch(() => {})
-      }
-      let reply = answer
+      let reply = created ? `已创建${taskLabel(created)}任务，请在右侧确认执行。` : answer
       if (questions.length) {
         reply = '还需要补充一些信息才能生成访问策略，请查看右侧问题后继续回复。'
       } else if (!answer && !created?.id && !data.codegen?.error) {
@@ -344,6 +324,7 @@ export default function HomePage({ status, onNavigate }) {
         pendingRequirement: questions.length ? requirement : ''
       }))
     } catch (error) {
+      if (!alive.current || !scopeIsCurrent()) return
       const classification = error.classification || classifyError({ message: error.message })
       const hint = classification.code === 'ENV_UNAVAILABLE'
         ? '请确认 8090 编排网关、DeepSeek 模型插件、A 模块和 B 模块已启动。'
@@ -363,82 +344,57 @@ export default function HomePage({ status, onNavigate }) {
           message: error.message,
           brief: classification.brief,
           failed: true,
-          requirement,
+          requirement: operationSummary(requirement),
           finishedAt: new Date().toLocaleString()
         })
       }))
     } finally {
-      setBusy('')
-      setPrompt('')
+      if (alive.current && scopeIsCurrent()) { setBusy(''); setPrompt('') }
     }
   }
 
   async function executeTask(taskId) {
     if (!taskId || !canOperate || sending || !codegenEnabled || executionInFlight.current) return
+    const current = chat.latest || {}
+    const currentTask = current.codegen?.task
+    if (!['ENCRYPT', 'DECRYPT', 'VERIFY'].includes(taskType(currentTask))) return
     executionInFlight.current = true
     const scopeIsCurrent = captureChatScope()
-    setChatState(previous => ({ ...previous, latest: { ...previous.latest, autoExecutionAttempted: true } }))
-    setBusy('正在执行任务并等待沙箱验证…')
+    setRevealed(null)
+    setBusy(`正在${taskLabel(currentTask)}，并等待代码验证…`)
     const execStart = Date.now()
     try {
-      const rawExecution = await caApi.execute(taskId)
-      if (!scopeIsCurrent()) return
-      const execution = normalizeExecution(rawExecution)
-      const current = chat.latest || {}
-      const execMs = Date.now() - execStart
-      recordWorkbenchEvidence({
-        requirement: current.requirement || '',
-        data: { ...current, success: true },
-        execution,
-        execError: '',
-        dispatchMs: Number(current.durationMs) || 0,
-        execMs,
-        totalMs: (Number(current.durationMs) || 0) + execMs
-      })
-      setChatState((previous) => ({
-        ...previous,
-        latest: redactSensitive({ ...(previous.latest || {}), execution, execError: '', execClassification: null,
-          ...(linkedTaskId && !runId ? {
-            success: execution.outcome === 'SUCCESS' && execution.sandbox?.outcome === 'SUCCESS'
-              && execution.sandbox?.compilation === 'SUCCESS' && execution.sandbox?.execution === 'SUCCESS'
-              && execution.sandbox?.cleanup === 'SUCCESS',
-            message: '原任务执行结束，请分别查看业务与 Docker 阶段结果。'
-          } : {}) })
-      }))
-      const currentRunId = new URLSearchParams(window.location.search).get('runId')
-      if (currentRunId) {
-        abeApi.appendRunEvent(currentRunId, {
-          stage: 'execution',
-          status: 'success',
-          detail: '人工确认并完成加解密/沙箱验证',
-          payload: { execution }
-        }).catch(() => {})
+      const raw = await caApi.execute(taskId)
+      if (!alive.current || !scopeIsCurrent()) return
+      const execution = normalizeExecution(raw)
+      if (execution.outcome === 'SUCCESS' && typeof execution.recovered === 'string') {
+        setRevealed({ taskId, text: execution.recovered })
       }
+      // 原始文本仅在组件临时状态中展示，不进入聊天缓存、证据或运行快照。
+      const safeExecution = redactSensitive(execution)
+      const summary = executionSummary(execution, taskId)
+      recordWorkbenchEvidence({ requirement: current.requirement || taskLabel(currentTask),
+        data: { success: true, codegen: { task: currentTask } }, execution: safeExecution,
+        execError: '', dispatchMs: 0, execMs: Date.now() - execStart, totalMs: Date.now() - execStart })
+      setChatState(previous => ({ ...previous,
+        latest: { ...(previous.latest || {}), execution: safeExecution, execError: '', execClassification: null,
+          success: true, message: '任务已完成，请分别查看业务结果与代码运行状态。' } }))
+      const currentRunId = new URLSearchParams(window.location.search).get('runId')
+      if (currentRunId) abeApi.appendRunEvent(currentRunId, {
+        stage: 'execution', status: execution.outcome === 'SUCCESS' ? 'success' : 'rejected',
+        detail: '当前账号任务已执行，明文不写入运行快照', payload: { execution: summary }
+      }).catch(() => {})
+      if (execution.type === 'ENCRYPT' && execution.outcome === 'SUCCESS') setSharedRefresh(x => x + 1)
       refreshAttributes()
     } catch (failure) {
-      if (!scopeIsCurrent()) return
-      const classification = failure.classification || classifyError({ message: failure.message })
-      setChatState((previous) => ({
-        ...previous,
-        latest: redactSensitive({
-          ...(previous.latest || {}),
-          execution: null,
-          execError: failure.message,
-          execClassification: classification
-        })
-      }))
-      const currentRunId = new URLSearchParams(window.location.search).get('runId')
-      if (currentRunId) {
-        abeApi.appendRunEvent(currentRunId, {
-          stage: 'execution',
-          status: 'error',
-          detail: failure.message,
-          payload: { execution: null, execError: failure.message, execClassification: classification }
-        }).catch(() => {})
-      }
+      if (!alive.current || !scopeIsCurrent()) return
+      const classification = failure.classification || classifyError({ message: failure.message, ...failure })
+      setChatState(previous => ({ ...previous, latest: {
+        ...(previous.latest || {}), execution: null, execError: failure.message, execClassification: classification
+      } }))
     } finally {
       executionInFlight.current = false
-      setBusy('')
+      if (alive.current && scopeIsCurrent()) setBusy('')
     }
   }
 
@@ -449,7 +405,7 @@ export default function HomePage({ status, onNavigate }) {
   const codegen = latest?.codegen || null
   const task = codegen?.task || null
   const execution = latest?.execution ? normalizeExecution(latest.execution) : null
-  const linkedTaskPending = !!(linkedTaskId && !runId && latest?.codegen?.task?.id === linkedTaskId && !execution && !latest.execError)
+  const linkedTaskPending = !!(task && !execution && !latest.execError)
   const executionError = latest?.execError
     ? (latest.execClassification || classifyError({ message: latest.execError }))
     : null
@@ -486,6 +442,7 @@ export default function HomePage({ status, onNavigate }) {
         <div className="plugin-guide-steps">操作顺序：输入问题或需求 → 提交需求（触发多插件联动） → 查看右侧结果 / 人工确认执行 → 必要时按追问补充信息</div>
       </Card>
 
+      {hasEntry && <SharedCiphertexts refreshToken={sharedRefresh} />}
       <div className="home-layout">
         <div className="chat-column">
         <Card
@@ -494,7 +451,7 @@ export default function HomePage({ status, onNavigate }) {
           desc={hasEntry
             ? '已从 Harness 进入本次工作台会话；可以在页面内继续提问、提交需求、确认执行和查看完整结果。'
             : '可直接在 Harness 输入“打开工作台”获取纯入口链接，或先提问再点击带 runId 的链接。'}
-          extra={(runId || directEntry) ? <button type="button" className="ghost-btn" onClick={() => { resetChat(); setPrompt(''); setRunSnapshot(null) }}>新对话</button> : null}
+          extra={(runId || directEntry) ? <button type="button" className="ghost-btn" disabled={sending} onClick={() => { setRevealed(null); resetChat(); setPrompt(''); setRunSnapshot(null) }}>新对话</button> : null}
         >
           <div className="flow-strip">
             {FLOW.map((step, index) => (
@@ -746,6 +703,9 @@ export default function HomePage({ status, onNavigate }) {
 
                 {task && (
                   <div className="task-card">
+                    <div className="task-card-row"><span>任务类型</span><strong>{taskLabel(task)}</strong></div>
+                    {task.name && <div className="task-card-row"><span>公开名称</span><span>{task.name}</span></div>}
+                    {task.ciphertextId && <div className="task-card-row"><span>密文 ID</span><code>{task.ciphertextId}</code></div>}
                     <div className="task-card-row"><span>任务编号</span><code>{task.id}</code></div>
                     <div className="task-card-row"><span>访问策略</span><code>{task.policy}</code></div>
                     {task.plaintext && (
@@ -754,14 +714,12 @@ export default function HomePage({ status, onNavigate }) {
                         <code>{task.plaintext === '[已脱敏]' ? '已提供（界面脱敏展示）' : task.plaintext}</code>
                       </div>
                     )}
-                    {!execution && (
-                      <>
-                        {(!linkedTaskId || runId || latest.execError) && <button type="button" className="primary-btn" disabled={!canOperate || sending || !codegenEnabled} onClick={() => executeTask(task.id)}>
-                          {sending ? '正在执行…' : linkedTaskId && !runId ? '重试执行原任务' : '人工确认并执行加解密验证'}
-                        </button>}
-                        <p className="muted-text">{linkedTaskId && !runId ? '原 B 任务核对后自动执行；失败时可手动重试，不会重新创建任务。' : '任务由 Harness 代码生成插件创建；该按钮仅确认已创建的待执行任务，不会重新生成策略或代码。'}</p>
-                      </>
-                    )}
+                    {taskType(task) === 'ENCRYPT' && <ResultBanner tone="warn" title="确认公开发布"
+                      desc="执行后，名称、发布者、策略和密文 ID 对所有登录用户可见，请确认名称没有敏感内容。" />}
+                    <button type="button" className="primary-btn" disabled={!canOperate || sending || !codegenEnabled || !['ENCRYPT', 'DECRYPT', 'VERIFY'].includes(taskType(task))} onClick={() => executeTask(task.id)}>
+                      {sending ? '正在执行…' : execution ? (taskType(task) === 'ENCRYPT' ? '查看原发布结果' : taskType(task) === 'DECRYPT' ? '按当前授权重试解密' : '重新读取验证结果') : `${latest.execError ? '重试：' : '确认：'}${taskLabel(task)}`}
+                    </button>
+                    <p className="muted-text">执行 DSH 创建的同一任务，不会因重试重复发布。授权获批后，可重试未过期的解密任务。</p>
                   </div>
                 )}
 
@@ -776,7 +734,7 @@ export default function HomePage({ status, onNavigate }) {
                   </div>
                 )}
 
-                {execution && <ExecutionPanel result={execution} />}
+                {execution && <ExecutionPanel result={execution} revealedText={revealed?.taskId === task?.id ? revealed.text : null} onRequestAttributes={() => onNavigate?.('registry')} />}
               </div>
 
               {!answer && !plan && !codegen && !latestFailed && (
@@ -841,7 +799,7 @@ function stageState(status) {
   return 'pending'
 }
 
-function ExecutionPanel({ result }) {
+function ExecutionPanel({ result, revealedText, onRequestAttributes }) {
   const normalized = normalizeExecution(result) || {}
   const success = normalized.outcome === 'SUCCESS' || normalized.success === true
   const attributes = Array.isArray(normalized.attributes) ? normalized.attributes : []
@@ -851,7 +809,7 @@ function ExecutionPanel({ result }) {
   const runStatus = sandbox.execution || (typeof normalized.execution === 'string' ? normalized.execution : '')
   const cleanup = sandbox.cleanup || normalized.cleanup
   const outcome = normalized.outcome || sandbox.outcome || (success ? 'SUCCESS' : '未返回')
-  const generatedStatus = normalized.javaSource ? 'SUCCESS' : (success || normalized.policy ? 'SUCCESS' : '—')
+  const generatedStatus = normalized.javaSource ? 'SUCCESS' : 'NOT_RUN'
   const stages = [
     { key: 'generate', label: '代码生成', status: generatedStatus },
     { key: 'compile', label: '编译', status: compilation || '—' },
@@ -859,20 +817,22 @@ function ExecutionPanel({ result }) {
     { key: 'cleanup', label: '清理', status: cleanup || '—' }
   ]
   const policyEvaluated = success || String(outcome).toUpperCase() === 'POLICY_NOT_SATISFIED'
-  const steps = [
-    { key: 'keygen', label: '密钥生成', ok: success || !!normalized.javaSource },
-    { key: 'encrypt', label: '加密', ok: success || !!normalized.ciphertext },
-    { key: 'auth', label: '授权判断', ok: policyEvaluated },
-    { key: 'decrypt', label: '解密', ok: success || normalized.recovered != null }
+  const type = taskType(normalized)
+  const steps = type === 'ENCRYPT' ? [
+    { key: 'encrypt', label: '加密', ok: success }, { key: 'publish', label: '保存并发布', ok: success && !!normalized.ciphertextId }
+  ] : type === 'DECRYPT' ? [
+    { key: 'read', label: '读取已有密文', ok: !!normalized.ciphertextId },
+    { key: 'auth', label: '当前账号授权判断', ok: policyEvaluated }, { key: 'decrypt', label: '解密', ok: success }
+  ] : [
+    { key: 'keygen', label: '可信私钥签发', ok: attributes.length > 0 && policyEvaluated },
+    { key: 'encrypt', label: '加密', ok: !!normalized.ciphertext }, { key: 'decrypt', label: '解密', ok: success }
   ]
-  const recovered = normalized.recovered
-  const recoveredText = recovered === '[已脱敏]' ? '已恢复（界面脱敏展示）' : String(recovered ?? '')
 
   return (
     <div className="result-stack execution-panel">
       <ResultBanner
         tone={success ? 'success' : 'warn'}
-        title={`执行结果 · ${outcome}`}
+        title={`${taskLabel(normalized)} · ${outcome}`}
         desc={normalized.message || (success ? '本次执行成功。' : error.brief)}
       />
 
@@ -883,6 +843,7 @@ function ExecutionPanel({ result }) {
           <code>{error.code}</code>
         </div>
       )}
+      {outcome === 'POLICY_NOT_SATISFIED' && onRequestAttributes && <button type="button" className="ghost-btn" onClick={onRequestAttributes}>前往申请属性</button>}
 
       <div className="stage-grid">
         {stages.map((stage) => {
@@ -909,10 +870,11 @@ function ExecutionPanel({ result }) {
       <div className="policy-card">
         {normalized.policy && <div className="policy-row"><span>实际执行策略</span><code>{normalized.policy}</code></div>}
         {attributes.length > 0 && <div className="policy-row"><span>本次真实属性</span><p>{attributes.join('、')}</p></div>}
-        {recovered !== null && recovered !== undefined && (
-          <div className="policy-row"><span>恢复明文</span><code>{recoveredText}</code></div>
-        )}
-        {sandbox && (
+        {normalized.ciphertextId && <div className="policy-row"><span>密文 ID</span><code>{normalized.ciphertextId}</code></div>}
+        {revealedText !== null && revealedText !== undefined && <div className="policy-row"><span>解密文本（仅本页临时展示）</span><code>{revealedText}</code></div>}
+        {success && type !== 'ENCRYPT' && revealedText == null && <p className="muted-text">明文未保存在历史中，点击重试可按当前授权重新获取结果。</p>}
+        {!normalized.sandbox && <p className="muted-text">本次没有新的 Docker 运行结果，不能据此确认代码运行成功。</p>}
+        {normalized.sandbox && (
           <div className="policy-row">
             <span>Docker 沙箱阶段</span>
             <p>

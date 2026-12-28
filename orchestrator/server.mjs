@@ -75,9 +75,14 @@ async function parsePolicySyntax(policy) {
 
 /** 只创建待确认任务；自然语言中的属性不能成为用户授权。 */
 async function createCaTask(plan) {
+  const type = plan.type ?? 'VERIFY'
+  const input = type === 'DECRYPT'
+    ? { type, ciphertextId: plan.ciphertextId }
+    : { type, policy: plan.policy, plaintext: type === 'VERIFY' ? plan.plaintext ?? 'demo' : plan.plaintext,
+        ...(type === 'ENCRYPT' ? { name: plan.name } : {}) }
   const task = await fetchJson(`${CODEGEN}/internal/ca/tasks`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ requirement: plan.requirement ?? '', policy: plan.policy, plaintext: plan.plaintext ?? 'demo' }),
+    body: JSON.stringify(input),
   })
   return { task }
 }
@@ -132,6 +137,31 @@ function isPureKnowledgeIntent(requirement) {
  */
 async function orchestrate(requirement) {
   const startedAt = Date.now()
+
+  const clarify = question => ({ stage: 'clarify', questions: [question], qa: null, totalMs: Date.now() - startedAt })
+  // 已有密文解密不走策略抽取，也不要求再次提供明文或用户属性。
+  if (/(解密|decrypt)/i.test(requirement) && /CT-|(?:帮我|我要|需要|请)\s*(?:尝试|执行)?解密|^\s*(?:解密|decrypt)/i.test(requirement)) {
+    const ids = [...new Set(requirement.match(/CT-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi) || [])]
+    if (ids.length !== 1) return clarify('请从共享密文区复制一个完整的 CT-UUID 密文 ID，再说明需要解密；无需提供明文、策略或属性。')
+    try {
+      const codegen = await createCaTask({ type: 'DECRYPT', ciphertextId: 'CT-' + ids[0].slice(3) })
+      return { stage: 'done', plan: { policy: codegen.task.policy }, codegen, qa: null, totalMs: Date.now() - startedAt }
+    } catch (e) { return { stage: 'error', message: e.message, totalMs: Date.now() - startedAt } }
+  }
+
+  // DSH 可直接使用结构化工具；工作台内的继续对话只在明确提供文本/名称时创建发布任务。
+  if (/加密|encrypt/i.test(requirement) && /发布|共享|名称|命名|名为|文本[“"：:]/.test(requirement)
+      && !/完整.{0,6}(验证|演示)/.test(requirement)) {
+    const title = requirement.match(/(?:名称(?:为|是)?|命名为|名为)\s*[:：]?\s*(?:[“"]([^”"]+)[”"]|(.+?)(?=[，,。；;\n]|只允许|仅允许|并发布|并共享|$))/)
+    const text = requirement.match(/(?:加密(?:文本|内容)?|文本(?:为|是)?|明文(?:为|是)?)\s*[:：]?\s*[“"]([\s\S]*?)[”"]/)
+    if (!title || !text) return clarify('请提供公开名称、用引号括起的演示文本和访问条件，例如：加密文本“演示数据”，名称为实验报告，只允许教师或研究人员解密，并发布到共享区。')
+    try {
+      const plan = await extractPolicy(requirement)
+      if (plan.needsClarification || !plan.policy) return clarify('请明确哪些属性可以解密，并说明“并且/或者”的分组关系。')
+      const codegen = await createCaTask({ type: 'ENCRYPT', name: (title[1] || title[2]).trim(), policy: plan.policy, plaintext: text[1] })
+      return { stage: 'done', plan: { policy: plan.policy }, codegen, qa: null, totalMs: Date.now() - startedAt }
+    } catch { return { stage: 'error', message: '加密发布任务暂时无法创建，请检查名称、文本长度和访问条件，或稍后从 DSH 重试。', totalMs: Date.now() - startedAt } }
+  }
 
   // 1) 纯知识问答：直接走 A，不触发策略抽取与追问
   if (isPureKnowledgeIntent(requirement)) {
@@ -218,8 +248,8 @@ const routes = {
   },
 
   'POST /api/codegen': async (body) => {
-    if (!body.policy) return { status: 400, body: { error: 'policy 不能为空' } }
-    return { status: 200, body: await createCaTask({ policy: body.policy, plaintext: body.plaintext ?? 'demo' }) }
+    if (body.type !== 'DECRYPT' && !body.policy) return { status: 400, body: { error: 'policy 不能为空' } }
+    return { status: 200, body: await createCaTask(body) }
   },
 
   'POST /api/orchestrate': async (body) => {

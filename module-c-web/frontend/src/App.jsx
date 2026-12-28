@@ -73,6 +73,8 @@ export default function App() {
 
   useEffect(() => {
     const onExpired = () => {
+      loadChatForUser('')
+      setCurrentUsername('')
       setUser(null)
       setSessionMessage('登录状态已失效，请重新登录。')
     }
@@ -102,6 +104,8 @@ export default function App() {
     } catch {
       /* 即使登出请求失败也回到登录页 */
     }
+    loadChatForUser('')
+    setCurrentUsername('')
     setUser(null)
     setSessionMessage('')
   }

@@ -4,7 +4,7 @@ async function request(path, options, protectedRoute = true, signal) {
   try {
     response = await fetch(path, { ...options, credentials: 'same-origin', ...(signal ? { signal } : {}) })
   } catch {
-    throw new Error(signal?.aborted ? '任务读取超时，请重试载入原任务。' : '无法连接 CA 服务，请检查 B 模块和代理。')
+    throw new Error(signal?.aborted ? '请求等待超时，请稍后重试原操作；执行任务时请重试原任务获取结果。' : '无法连接 CA 服务，请检查 B 模块和代理。')
   }
   const body = await response.json().catch(() => null)
   if (!response.ok) {
@@ -26,16 +26,20 @@ async function request(path, options, protectedRoute = true, signal) {
 }
 
 /** 写操作使用当前会话的 CSRF token，登录按 B 的表单协议提交。 */
-async function post(path, data, { form = false, protectedRoute = true } = {}) {
-  const { headerName, token } = await request('/api/auth/csrf', undefined, protectedRoute)
-  return request(path, {
-    method: 'POST',
-    headers: {
-      [headerName]: token,
-      'Content-Type': form ? 'application/x-www-form-urlencoded' : 'application/json'
-    },
-    body: form ? new URLSearchParams(data) : JSON.stringify(data)
-  }, protectedRoute)
+async function post(path, data, { form = false, protectedRoute = true, timeoutMs = 15000 } = {}) {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  try {
+    const { headerName, token } = await request('/api/auth/csrf', undefined, protectedRoute, controller.signal)
+    return await request(path, {
+      method: 'POST',
+      headers: {
+        [headerName]: token,
+        'Content-Type': form ? 'application/x-www-form-urlencoded' : 'application/json'
+      },
+      body: form ? new URLSearchParams(data) : JSON.stringify(data)
+    }, protectedRoute, controller.signal)
+  } finally { clearTimeout(timer) }
 }
 
 const taskPath = (id) => `/api/ca/tasks/${encodeURIComponent(id)}`
@@ -60,5 +64,6 @@ export const caApi = {
     try { return await request(taskPath(id), undefined, true, controller.signal) }
     finally { clearTimeout(timer) }
   },
-  execute: (id) => post(`${taskPath(id)}/execute`, {})
+  execute: (id) => post(`${taskPath(id)}/execute`, {}, { timeoutMs: 90000 }),
+  ciphertexts: (page, size, signal) => request(`/api/ca/ciphertexts?page=${page}&size=${size}`, undefined, true, signal)
 }

@@ -47,7 +47,7 @@ public class RunStoreService {
         run.put("createdAt", LocalDateTime.now().format(TIME_FORMAT));
         run.put("updatedAt", run.get("createdAt"));
         run.put("origin", origin == null || origin.isBlank() ? "unknown" : origin);
-        run.put("prompt", sanitizeString(prompt == null ? "" : prompt));
+        run.put("prompt", sanitizeString(TaskPrivacy.prompt(prompt == null ? "" : prompt)));
         run.put("status", "running");
         run.put("success", null);
         run.put("stage", "created");
@@ -72,7 +72,7 @@ public class RunStoreService {
         run.put("createdAt", LocalDateTime.now().format(TIME_FORMAT));
         run.put("updatedAt", run.get("createdAt"));
         run.put("origin", origin == null || origin.isBlank() ? "unknown" : origin);
-        run.put("prompt", sanitizeString(prompt == null ? "" : prompt));
+        run.put("prompt", sanitizeString(TaskPrivacy.prompt(prompt == null ? "" : prompt)));
         run.put("status", "running");
         run.put("success", null);
         run.put("stage", "created");
@@ -100,7 +100,7 @@ public class RunStoreService {
         String now = LocalDateTime.now().format(TIME_FORMAT);
         run.put("updatedAt", now);
         run.put("origin", origin == null || origin.isBlank() ? "unknown" : origin);
-        run.put("prompt", sanitizeString(prompt == null ? "" : prompt));
+        run.put("prompt", sanitizeString(TaskPrivacy.prompt(prompt == null ? "" : prompt)));
         run.put("status", success ? "completed" : "failed");
         run.put("success", success);
         Object stage = result == null ? null : result.get("stage");
@@ -269,7 +269,11 @@ public class RunStoreService {
             Map<String, Object> copy = new LinkedHashMap<>();
             for (Map.Entry<?, ?> entry : map.entrySet()) {
                 String key = String.valueOf(entry.getKey());
-                if (SENSITIVE_KEYS.contains(key.toLowerCase(Locale.ROOT))) {
+                if ("execution".equals(key) && entry.getValue() instanceof Map<?, ?> execution) {
+                    copy.put(key, TaskPrivacy.execution(execution));
+                } else if (List.of("prompt", "question", "requirement").contains(key) && entry.getValue() instanceof String text) {
+                    copy.put(key, sanitizeString(TaskPrivacy.prompt(text)));
+                } else if (SENSITIVE_KEYS.contains(key.toLowerCase(Locale.ROOT))) {
                     copy.put(key, REDACTED);
                 } else {
                     copy.put(key, sanitize(entry.getValue()));

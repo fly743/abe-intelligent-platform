@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { redactSensitive } from '../lib/status.js'
+import { privateLatest, privateOperation } from '../lib/taskSummary.js'
 
 /**
  * 工作台会话的全局存储。
@@ -22,7 +23,11 @@ function emit() {
 function persist() {
   if (!currentEntry) return
   try {
-    window.localStorage.setItem(storageKey(), JSON.stringify(state))
+    const saved = state.privateSession ? {
+      ...state, latest: privateLatest(state.latest), pendingRequirement: '',
+      messages: [{ id: 'private-summary', role: 'assistant', content: '此会话包含加解密操作，历史仅保存任务摘要；可重新确认任务查看当前授权下的结果。' }]
+    } : state
+    window.localStorage.setItem(storageKey(), JSON.stringify(saved))
   } catch {
     /* 存储不可用时静默忽略，不影响页面使用 */
   }
@@ -75,10 +80,13 @@ export function loadChatForEntry(entry) {
     const raw = currentEntry && window.localStorage.getItem(storageKey())
     if (raw) {
       const parsed = JSON.parse(raw)
+      const privateSession = !!parsed.privateSession || !!parsed.latest?.codegen?.task
+        || (parsed.messages || []).some(message => privateOperation(message.content))
       restored = {
-        messages: Array.isArray(parsed.messages) ? parsed.messages : [],
-        latest: parsed.latest ? redactSensitive(parsed.latest) : null,
-        pendingRequirement: parsed.pendingRequirement || ''
+        privateSession,
+        messages: privateSession ? [{ id: 'private-summary', role: 'assistant', content: '已载入加解密任务摘要，原始对话文本未保存。' }] : (Array.isArray(parsed.messages) ? parsed.messages : []),
+        latest: parsed.latest ? redactSensitive(privateSession ? privateLatest(parsed.latest) : parsed.latest) : null,
+        pendingRequirement: privateSession ? '' : parsed.pendingRequirement || ''
       }
     }
   } catch {

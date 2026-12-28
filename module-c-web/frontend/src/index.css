@@ -521,3 +521,10 @@ td code { color: var(--blue); background: var(--blue-soft); padding: 2px 6px; bo
 @media (max-width: 820px) {
   .plugin-guide-item { flex-direction: column; }
 }
+
+/* 公共密文列表：元数据浏览与 ID 复制 */
+.shared-ciphertext-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin: 16px 0; }
+.shared-ciphertext-item { padding: 16px; border: 1px solid #dce4ef; border-radius: 12px; background: #f8fafc; min-width: 0; }
+.shared-ciphertext-item p, .shared-ciphertext-item code { overflow-wrap: anywhere; }
+.shared-ciphertext-id { width: 100%; box-sizing: border-box; margin: 8px 0 12px; padding: 9px; border: 1px solid #cbd5e1; border-radius: 6px; font-family: monospace; font-size: 12px; background: white; }
+.shared-ciphertext-pagination { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; margin-top: 12px; }

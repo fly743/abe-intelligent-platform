@@ -30,3 +30,13 @@ module-b-codegen/secrets/
 **/credentials.yaml
 **/.credentials.yaml
 
+# Python 运行缓存
+__pycache__/
+*.pyc
+
+# 本地报告、验收记录与临时产物
+/outputs/
+
+# 本地编辑器配置
+/.vscode/
+

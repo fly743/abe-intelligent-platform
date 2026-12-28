@@ -1,9 +1,8 @@
-// ../../../../../tmp/deliver-wb-v3/files/harness-plugin/harness-plugin-abe-workbench/src/index.ts
 import { defineTool } from "@deepseek-ai/dsh-tools";
-var name = "abe-workbench";
-var inject = ["tools"];
-var base = process.env.ABE_WORKBENCH_API_URL ?? "http://127.0.0.1:8088";
-var workbench = process.env.ABE_WORKBENCH_URL ?? "http://localhost:5173";
+const name = "abe-workbench";
+const inject = ["tools"];
+const base = process.env.ABE_WORKBENCH_API_URL ?? "http://127.0.0.1:8088";
+const workbench = process.env.ABE_WORKBENCH_URL ?? "http://localhost:5173";
 function buildWorkbenchLink(runId, returnedUrl) {
   const url = new URL(returnedUrl || workbench);
   if (!["http:", "https:"].includes(url.protocol)) throw new Error("工作台地址必须使用 HTTP 或 HTTPS");
@@ -58,11 +57,13 @@ ${answer}`);
   }
   const task = data?.codegen?.task;
   if (task?.id) {
-    lines.push(`### 代码生成任务
+    const label = { ENCRYPT: "加密并发布", DECRYPT: "独立解密", VERIFY: "完整验证" }[task.type || "VERIFY"] || "待执行任务";
+    lines.push(`### ${label}
 任务编号：${task.id}
-访问策略：${task.policy ?? "—"}
-演示明文：${task.plaintext ?? "demo"}
-任务已创建，请在联动工作台中确认并执行（加解密与 Docker 沙箱验证在 B 模块中完成）。`);
+访问策略：${task.policy ?? "—"}${task.name ? `
+公开名称：${task.name}` : ""}${task.ciphertextId ? `
+密文 ID：${task.ciphertextId}` : ""}
+任务已创建，请进入工作台确认执行，尚未产生加解密结果。`);
   }
   if (data?.codegen?.error) lines.push(`### 代码生成提示
 ${data.codegen.error}`);
@@ -87,18 +88,29 @@ function apply(ctx) {
     description: [
       "ABE 智能开发平台的 Web 展示插件：返回 C 前端工作台链接（默认 http://localhost:5173）；具体业务问题会创建或复用 runId，单纯进入工作台只返回入口链接、不创建 runId。",
       "当用户本轮只是想进入、打开、调用工作台或索要工作台链接，且没有给出具体问题或业务需求时，必须调用本工具获取入口链接；不要自行把它当成知识问题回答。纯入口指令包括“帮我调用工作台”“请调用 abe_workbench”“调用 abe-workbench”“call abe-workbench”等。此时返回纯入口链接、没有 runId，提示用户点击链接进入后再输入具体问题。",
-      "在 ReAct 多插件联动中，若问答插件或代码生成插件已返回 runId，必须把同一个 runId 传给本工具，直接生成该次运行的展示链接；只有没有 runId 时才由本工具调用 ABE 联动后端创建运行。",
+      "若 abe_encrypt、abe_decrypt 或 abe_codegen_verify 已返回 task 编号/链接，直接保留原链接；调用本工具时必须传同一 taskId，不重复创建任务。若仅有前序 runId，则传同一 runId 复用会话。",
       "当需要把 ABE 问答、访问策略、生成代码、加解密流程和验证结果展示给用户，或生成工作台入口时使用本工具。进入工作台后用户可继续输入、确认执行任务并查看联动结果。",
       "question 参数必须逐字复制用户本轮原始消息全文，禁止扩写、改写、润色或擅自补充示例参数；例如用户只说“请调用 abe_workbench 帮我演示一个 ABE 属性加密示例”，就不得自行添加 demo、student AND xidian、属性密钥或解密条件等内容。",
       "工具只转发用户问题文本与运行编号，不接收或返回账号密码、Session、主密钥、用户私钥等敏感信息。",
       "回答中必须保留工具返回的工作台链接；有 runId 时一并保留 runId，纯入口链接没有 runId 时不要编造 runId。进入 C 前端工作台后可继续操作，但在用户确认执行前不要声称已经完成加解密或解密成功。"
     ].join("\n"),
     parameters: {
-      question: { type: "string", required: true, description: "必须逐字复制用户本轮原始消息全文，不得扩写、改写或补充；仅剔除口令、密钥等敏感信息。" },
-      runId: { type: "string", description: "前序问答/代码生成插件创建的运行编号；存在时必须透传，以便多插件结果汇总到同一次工作台会话" }
+      question: { type: "string", description: "无 taskId 时必填，逐字复制用户本轮原始消息，不扩写或补充；复用 taskId 时可省略。" },
+      runId: { type: "string", description: "前序问答/代码生成插件创建的运行编号；存在时必须透传，以便多插件结果汇总到同一次工作台会话" },
+      taskId: { type: "string", description: "B 工具已经创建的任务 UUID；传入时只返回同一任务链接，不重新调度或执行" }
     },
     output: { schema: { type: "string" }, render: (_args, value) => [{ type: "text", text: value }] },
     async execute(args) {
+      if (args.taskId) {
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(args.taskId)) throw new Error("请传入 B 工具返回的完整任务编号");
+        const url = buildWorkbenchLink();
+        url.searchParams.delete("runId");
+        url.searchParams.delete("entry");
+        url.searchParams.set("task", args.taskId);
+        return `[进入工作台执行原任务](${url.toString()})
+
+未重新创建或执行任务；登录后由 B 检查任务归属。`;
+      }
       const question = String(args.question ?? "").trim();
       if (!question) throw new Error("问题不能为空");
       const existingRunId = String(args.runId ?? "").trim();
