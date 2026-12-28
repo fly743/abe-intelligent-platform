@@ -16,6 +16,7 @@ export function privateLatest(value) {
     plan: value.plan?.policy ? { policy: value.plan.policy } : null,
     codegen: task ? { task: { id: task.id, type: task.type, name: task.name, policy: task.policy,
       ciphertextId: task.ciphertextId, expiresAt: task.expiresAt } } : null,
+    executionHistorical: !!execution,
     execution: execution ? { ...executionSummary(execution, task?.id), policy: execution.policy,
       javaSource: execution.javaSource, name: execution.name, createdAt: execution.createdAt } : null,
     execError: value.execError || '', message: '加解密会话只保留操作摘要。'

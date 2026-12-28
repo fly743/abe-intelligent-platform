@@ -4,6 +4,7 @@ import { effectiveFeatureState, harnessAvailable, harnessStateOf, labelOf, state
 const icons = {
   home: 'M4 11.5 12 4l8 7.5M6 10v10h12V10',
   registry: 'M12 3 4 6v6c0 5 3.4 8 8 9 4.6-1 8-4 8-9V6l-8-3Zm-3 9 2 2 4-4',
+  ciphertexts: 'M3 7V5a1 1 0 0 1 1-1h6l2 3h8a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7Zm6 6h6v4H9v-4Zm1 0v-2a2 2 0 0 1 4 0v2',
   test: 'M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11',
   system: 'M12 3v3m0 12v3m9-9h-3M6 12H3m14.5-5.5-2.1 2.1m-6.8 6.8-2.1 2.1m0-11 2.1 2.1m6.8 6.8 2.1 2.1M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z',
   history: 'M12 8v4l3 2m6-2a9 9 0 1 1-3-6.7L21 8m0-5v5h-5'

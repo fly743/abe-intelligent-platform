@@ -8,6 +8,7 @@ import RegistryPage from './pages/RegistryPage.jsx'
 import IntegrationPage from './pages/IntegrationPage.jsx'
 import SystemPage from './pages/SystemPage.jsx'
 import HistoryPage from './pages/HistoryPage.jsx'
+import SharedCiphertextsPage from './pages/SharedCiphertextsPage.jsx'
 import AuthPage from './pages/AuthPage.jsx'
 import { loadChatForUser } from './store/chatStore.js'
 import { featureEnabled, harnessAvailable, harnessFeatureState } from './lib/status.js'
@@ -15,6 +16,7 @@ import { featureEnabled, harnessAvailable, harnessFeatureState } from './lib/sta
 const NAV_ITEMS = [
   { id: 'home', icon: 'home', label: '联动工作台', title: '联动工作台', desc: '由 Harness 工作台插件链接进入；支持直接进入空白工作台提问，或载入 runId 后继续操作', feature: 'dispatch' },
   { id: 'registry', icon: 'registry', label: '注册中心属性', title: '注册中心属性', desc: '查看已授权属性、提交属性申请；管理员可审批申请并管理用户授权', feature: 'registry' },
+  { id: 'ciphertexts', icon: 'ciphertexts', label: '共享密文区', title: '共享密文区', desc: '浏览已发布的加密资料，复制密文 ID 后回到 DSH 发起解密' },
   { id: 'integration', icon: 'test', label: '集成测试分析', title: '集成测试分析', desc: '功能、性能、安全与典型场景用例的执行记录和测试报告' },
   { id: 'system', icon: 'system', label: '系统状态监控', title: '系统状态监控', desc: '分别查看 Harness 插件启用状态、Java 依赖服务健康与请求链路' },
   { id: 'history', icon: 'history', label: '调用历史', title: '调用历史', desc: '回溯最近的调用记录与原始返回，便于排查问题和整理材料' }
@@ -156,6 +158,7 @@ export default function App() {
             </div>
           )}
           {current.id === 'registry' && <RegistryPage user={user} />}
+          {current.id === 'ciphertexts' && <SharedCiphertextsPage />}
           {current.id === 'integration' && <IntegrationPage status={status} onNavigate={selectPage} />}
           {current.id === 'system' && <SystemPage status={status} error={statusError} loading={loadingStatus} onRefresh={refreshStatus} />}
           {current.id === 'history' && <HistoryPage />}

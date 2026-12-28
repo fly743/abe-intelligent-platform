@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { caApi } from '../api/caApi.js'
-import { Card, ResultBanner } from './ui.jsx'
+import { Card, ResultBanner } from '../components/ui.jsx'
 
 /** 共享区仅浏览元数据；任务始终从 DSH 对话发起。 */
-export default function SharedCiphertexts({ refreshToken = 0 }) {
+export default function SharedCiphertextsPage() {
   const [page, setPage] = useState(0)
   const [attempt, setAttempt] = useState(0)
   const [data, setData] = useState(null)
@@ -12,7 +12,6 @@ export default function SharedCiphertexts({ refreshToken = 0 }) {
   const [copyMessage, setCopyMessage] = useState('')
   const size = 6
 
-  useEffect(() => { setPage(0) }, [refreshToken])
   useEffect(() => {
     let active = true
     const controller = new AbortController()
@@ -29,7 +28,7 @@ export default function SharedCiphertexts({ refreshToken = 0 }) {
       .catch(failure => { if (active) { setError(failure.message); setData(null) } })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false; clearTimeout(timer); controller.abort() }
-  }, [page, attempt, refreshToken])
+  }, [page, attempt])
 
   async function copy(id) {
     try {

@@ -9,6 +9,8 @@ import { privateLatest, privateOperation } from '../lib/taskSummary.js'
  */
 let currentUser = 'default'
 let currentEntry = ''
+let generation = 0
+let revealedText = null
 let state = { messages: [], latest: null, pendingRequirement: '' }
 const listeners = new Set()
 
@@ -46,10 +48,20 @@ export function useChatState() {
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
 }
 
+/** 只在当前登录会话内保留原文，不参与 persist、历史或运行快照。 */
+export function useRevealedText() {
+  return useSyncExternalStore(subscribe, () => revealedText, () => null)
+}
+
+export function setRevealedText(value) {
+  revealedText = value;
+  emit()
+}
+
 /** 异步执行完成时，禁止把上一账号/入口的结果写入当前会话。 */
 export function captureChatScope() {
-  const user = currentUser, entry = currentEntry
-  return () => user === currentUser && entry === currentEntry
+  const user = currentUser, entry = currentEntry, version = generation
+  return () => user === currentUser && entry === currentEntry && version === generation
 }
 
 export function setChatState(updater) {
@@ -61,6 +73,8 @@ export function setChatState(updater) {
 }
 
 export function resetChat() {
+  generation += 1
+  revealedText = null
   state = { messages: [], latest: null, pendingRequirement: '' }
   emit()
   persist()
@@ -68,12 +82,20 @@ export function resetChat() {
 
 /** 登录用户变化时，读取该用户自己的会话缓存。 */
 export function loadChatForUser(username) {
+  generation += 1
+  revealedText = null
+  state = { messages: [], latest: null, pendingRequirement: '' }
+  currentEntry = ''
   currentUser = username || 'default'
-  loadChatForEntry('')
+  emit()
 }
 
 /** 任务与运行分别隔离；旧版仅按用户名保存的缓存不作为当前入口结果。 */
 export function loadChatForEntry(entry) {
+  // 同一账号仅切换导航时继续使用内存会话；整页刷新后才从脱敏缓存恢复。
+  if (entry === currentEntry) return state
+  generation += 1
+  revealedText = null
   currentEntry = entry
   let restored = { messages: [], latest: null, pendingRequirement: '' }
   try {
@@ -100,6 +122,8 @@ export function loadChatForEntry(entry) {
 }
 
 export function clearChatForUser() {
+  generation += 1
+  revealedText = null
   try {
     window.localStorage.removeItem(storageKey())
   } catch {
